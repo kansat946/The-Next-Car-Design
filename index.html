@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self'; object-src 'none'; base-uri 'self';">
     <title>THE NEXT CAR DESIGN — Business Simulation Game</title>
     <meta name="description" content="Simulasi bisnis rancang mobil impian, tawar-menawar lewat terminal CMD retro, dan jadilah Mythic Immortal Automotive Legend!">
     
@@ -13,14 +14,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     
     <!-- FontAwesome for Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" referrerpolicy="no-referrer">
     
     <!-- Styling -->
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
     
     <!-- Three.js & OrbitControls -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" integrity="sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </head>
 <body>
     <!-- ================= GLOBAL TOOLTIP ================= -->
@@ -50,11 +51,11 @@
                     <div class="intro-card">
                         <h3 class="intro-card-title"><i class="fa-solid fa-globe"></i> Pilih Bahasa / Select Language</h3>
                         <div class="lang-options">
-                            <button class="lang-btn" id="btn-lang-id" onclick="selectLanguage('id')">
+                            <button type="button" class="lang-btn" id="btn-lang-id">
                                 <span class="lang-flag">🇮🇩</span>
                                 <span class="lang-label">Bahasa Indonesia</span>
                             </button>
-                            <button class="lang-btn" id="btn-lang-en" onclick="selectLanguage('en')">
+                            <button type="button" class="lang-btn" id="btn-lang-en">
                                 <span class="lang-flag">🇬🇧</span>
                                 <span class="lang-label">English</span>
                             </button>
@@ -98,7 +99,7 @@
             <!-- Global Info Header -->
             <header class="hud-header">
                 <div class="hud-logo">
-                    <div class="hud-avatar" id="hud-avatar">M</div>
+                    <button type="button" class="hud-avatar" id="hud-avatar" aria-label="Buka Pengaturan Profil">M</button>
                     <div class="hud-identity">
                         <span class="logo-text">CAR LAB <span class="accent-text">2026</span></span>
                         <span class="hud-studio-name" id="hud-studio-name">Studio</span>
@@ -149,10 +150,23 @@
                         <h3><i class="fa-solid fa-industry"></i> Workspace Desain (Maksimal 3 Slot)</h3>
                         <p class="section-desc">Pilih slot untuk merancang sasis baru atau melanjutkan rancangan yang ada.</p>
                     </div>
+
+                    <!-- Onboarding Guide for First Transaction -->
+                    <div class="onboarding-card hidden" id="onboarding-checklist">
+                        <div class="onboarding-header">
+                            <span class="onboarding-title" id="onboarding-title"><i class="fa-solid fa-compass"></i> Panduan Transaksi Pertama</span>
+                            <button type="button" class="btn btn-outline btn-xs" id="btn-dismiss-onboarding">Tutup</button>
+                        </div>
+                        <ul class="onboarding-steps">
+                            <li class="onboarding-step" id="onboard-step-1"><i class="fa-regular fa-circle"></i> <span>1. Klik slot kosong &amp; beli sasis</span></li>
+                            <li class="onboarding-step" id="onboard-step-2"><i class="fa-regular fa-circle"></i> <span>2. Pasang min. 3 komponen di Studio</span></li>
+                            <li class="onboarding-step" id="onboard-step-3"><i class="fa-regular fa-circle"></i> <span>3. Luncurkan &amp; selesaikan negosiasi</span></li>
+                        </ul>
+                    </div>
                     
                     <div class="workspace-grid">
                         <!-- Slot 1 -->
-                        <div class="workspace-card empty" id="slot-1" data-slot="0">
+                        <div class="workspace-card empty" id="slot-1" data-slot="0" tabindex="0" role="button" aria-label="Slot 1: Mulai Rancang Baru">
                             <div class="slot-badge">SLOT 01</div>
                             <div class="slot-content-empty">
                                 <div class="slot-icon"><i class="fa-solid fa-circle-plus"></i></div>
@@ -163,6 +177,7 @@
                                 <div class="slot-car-preview"></div>
                                 <h4 class="slot-car-name">Toyota Camry</h4>
                                 <div class="slot-car-meta">Komponen: <span class="slot-parts-count">0</span> | Investasi: <span class="slot-invest">$0</span></div>
+                                <div class="slot-min-parts-hint"></div>
                                 <div class="slot-actions">
                                     <button class="btn btn-primary btn-sm btn-edit-slot"><i class="fa-solid fa-pen-ruler"></i> Desain</button>
                                     <button class="btn btn-success btn-sm btn-sell-slot"><i class="fa-solid fa-rocket"></i> Luncurkan</button>
@@ -171,7 +186,7 @@
                         </div>
                         
                         <!-- Slot 2 -->
-                        <div class="workspace-card empty" id="slot-2" data-slot="1">
+                        <div class="workspace-card empty" id="slot-2" data-slot="1" tabindex="0" role="button" aria-label="Slot 2: Mulai Rancang Baru">
                             <div class="slot-badge">SLOT 02</div>
                             <div class="slot-content-empty">
                                 <div class="slot-icon"><i class="fa-solid fa-circle-plus"></i></div>
@@ -182,6 +197,7 @@
                                 <div class="slot-car-preview"></div>
                                 <h4 class="slot-car-name">Toyota Camry</h4>
                                 <div class="slot-car-meta">Komponen: <span class="slot-parts-count">0</span> | Investasi: <span class="slot-invest">$0</span></div>
+                                <div class="slot-min-parts-hint"></div>
                                 <div class="slot-actions">
                                     <button class="btn btn-primary btn-sm btn-edit-slot"><i class="fa-solid fa-pen-ruler"></i> Desain</button>
                                     <button class="btn btn-success btn-sm btn-sell-slot"><i class="fa-solid fa-rocket"></i> Luncurkan</button>
@@ -190,7 +206,7 @@
                         </div>
                         
                         <!-- Slot 3 -->
-                        <div class="workspace-card empty" id="slot-3" data-slot="2">
+                        <div class="workspace-card empty" id="slot-3" data-slot="2" tabindex="0" role="button" aria-label="Slot 3: Mulai Rancang Baru">
                             <div class="slot-badge">SLOT 03</div>
                             <div class="slot-content-empty">
                                 <div class="slot-icon"><i class="fa-solid fa-circle-plus"></i></div>
@@ -201,6 +217,7 @@
                                 <div class="slot-car-preview"></div>
                                 <h4 class="slot-car-name">Toyota Camry</h4>
                                 <div class="slot-car-meta">Komponen: <span class="slot-parts-count">0</span> | Investasi: <span class="slot-invest">$0</span></div>
+                                <div class="slot-min-parts-hint"></div>
                                 <div class="slot-actions">
                                     <button class="btn btn-primary btn-sm btn-edit-slot"><i class="fa-solid fa-pen-ruler"></i> Desain</button>
                                     <button class="btn btn-success btn-sm btn-sell-slot"><i class="fa-solid fa-rocket"></i> Luncurkan</button>
@@ -275,18 +292,21 @@
                             <li><i class="fa-solid fa-circle-down text-red"></i> <strong>Lose Streak</strong> (-2 Bintang) jika 2x gagal berturut-turut.</li>
                             <li><i class="fa-solid fa-shield text-blue"></i> <strong>Kebangkrutan:</strong> Dana talangan $50,000 didenda -2 bintang.</li>
                         </ul>
-                        <button class="btn btn-secondary btn-block btn-xs" id="btn-reset-game">Hapus Data & Reset Game</button>
+                        <div class="stats-summary-actions">
+                            <button type="button" class="btn btn-outline btn-block btn-xs" id="btn-export-save-url">Ekspor Tautan Save (Bagikan Progres)</button>
+                            <button type="button" class="btn btn-danger btn-block btn-xs" id="btn-reset-game">Hapus Akun &amp; Reset Seluruh Data</button>
+                        </div>
                     </div>
                 </div>
             </div>
         </section>
         
         <!-- ================= DEALER CATALOG MODAL ================= -->
-        <div class="modal-overlay hidden" id="dealer-modal">
+        <div class="modal-overlay hidden" id="dealer-modal" role="dialog" aria-modal="true" aria-labelledby="dealer-modal-title">
             <div class="modal-box dealer-modal-box">
                 <header class="modal-header">
                     <h3 id="dealer-modal-title">Dealer Katalog — 128 Sasis Mobil</h3>
-                    <button class="modal-close-btn" id="btn-close-dealer"><i class="fa-solid fa-xmark"></i></button>
+                    <button type="button" class="modal-close-btn" id="btn-close-dealer" aria-label="Tutup katalog dealer"><i class="fa-solid fa-xmark"></i></button>
                 </header>
                 
                 <div class="dealer-controls">
@@ -354,7 +374,7 @@
                     <div class="tabs-container">
                         <button class="tab-btn tab-ai-rec" data-tab="ai_rec" title="Rekomendasi AI">
                             <i class="fa-solid fa-wand-magic-sparkles text-accent"></i>
-                            <span style="color: var(--accent); font-weight: 700;">AI Auto</span>
+                            <span class="tab-ai-label">AI Auto</span>
                         </button>
                         <button class="tab-btn active" data-tab="wheels">
                             <i class="fa-solid fa-circle-dot"></i>
@@ -426,20 +446,12 @@
                             <button class="rot-btn" id="rot-x-down" title="Putar Bawah"><i class="fa-solid fa-arrow-down"></i></button>
                         </div>
                         <button class="rot-btn rot-reset" id="rot-reset" title="Reset Rotasi"><i class="fa-solid fa-undo"></i> Reset</button>
-                        <button class="rot-btn" id="btn-toggle-interior" style="background: rgba(0, 255, 204, 0.15); border-color: var(--accent); color: var(--accent);" title="Lihat/Modif Interior"><i class="fa-solid fa-couch"></i> Interior: OFF</button>
+                        <button class="rot-btn btn-interior-toggle" id="btn-toggle-interior" title="Lihat/Modif Interior"><i class="fa-solid fa-couch"></i> Interior: OFF</button>
                     </div>
                     
                     <div class="canvas-stage-wrapper">
                         <div id="canvas-rotation-wrapper">
-                            <div id="car-canvas-stage">
-                                <!-- Base Car and Added Parts Go Here -->
-                                <div id="car-chassis-wrapper">
-                                    <!-- SVG Chassis loaded here dynamically -->
-                                </div>
-                                
-                                <!-- Interactive overlay for parts -->
-                                <div id="parts-container"></div>
-                            </div>
+                            <div id="car-canvas-stage"></div>
                         </div>
                         
                         <!-- Shadow/Reflection below the car -->
@@ -451,27 +463,27 @@
                         <div class="control-group">
                             <span class="control-label">Pilihan Cat Body:</span>
                             <div class="color-picker-grid">
-                                <button class="color-swatch active" style="background-color: #ff0055;" data-color="#ff0055"></button>
-                                <button class="color-swatch" style="background-color: #00ffcc;" data-color="#00ffcc"></button>
-                                <button class="color-swatch" style="background-color: #ffcc00;" data-color="#ffcc00"></button>
-                                <button class="color-swatch" style="background-color: #9900ff;" data-color="#9900ff"></button>
-                                <button class="color-swatch" style="background-color: #ffffff;" data-color="#ffffff"></button>
-                                <button class="color-swatch" style="background-color: #1a1a1a;" data-color="#1a1a1a"></button>
-                                <button class="color-swatch" style="background-color: #0066ff;" data-color="#0066ff"></button>
-                                <button class="color-swatch" style="background-color: #00ff00;" data-color="#00ff00"></button>
+                                <button type="button" class="color-swatch active" data-color="#ff0055" aria-label="Warna Merah Neon"></button>
+                                <button type="button" class="color-swatch" data-color="#00ffcc" aria-label="Warna Cyan Neon"></button>
+                                <button type="button" class="color-swatch" data-color="#ffcc00" aria-label="Warna Emas"></button>
+                                <button type="button" class="color-swatch" data-color="#9900ff" aria-label="Warna Ungu"></button>
+                                <button type="button" class="color-swatch" data-color="#ffffff" aria-label="Warna Putih"></button>
+                                <button type="button" class="color-swatch" data-color="#1a1a1a" aria-label="Warna Hitam"></button>
+                                <button type="button" class="color-swatch" data-color="#0066ff" aria-label="Warna Biru"></button>
+                                <button type="button" class="color-swatch" data-color="#00ff00" aria-label="Warna Hijau Neon"></button>
                                 <!-- Gradients & Chameleon Paints -->
-                                <button class="color-swatch" style="background: linear-gradient(135deg, #ffcc00, #ff0055);" data-color="gradient-sunset" title="Sunset Gold-Red"></button>
-                                <button class="color-swatch" style="background: linear-gradient(135deg, #00ffcc, #9900ff);" data-color="gradient-chameleon" title="Teal-Purple Chameleon"></button>
-                                <button class="color-swatch" style="background: linear-gradient(135deg, #ff00ff, #00ffff);" data-color="gradient-cyberpunk" title="Cyberpunk Pink-Blue"></button>
-                                <button class="color-swatch" style="background: linear-gradient(135deg, #006600, #ffff00);" data-color="gradient-forest" title="Forest Green-Yellow"></button>
-                                <button class="color-swatch" style="background: linear-gradient(135deg, #0000ff, #00ffaa);" data-color="gradient-aurora" title="Aurora Blue-Green"></button>
-                                <button class="color-swatch" style="background: linear-gradient(135deg, #111111, #444444);" data-color="gradient-midnight" title="Midnight Carbon"></button>
+                                <button type="button" class="color-swatch" data-color="gradient-sunset" title="Sunset Gold-Red" aria-label="Gradasi Sunset"></button>
+                                <button type="button" class="color-swatch" data-color="gradient-chameleon" title="Teal-Purple Chameleon" aria-label="Gradasi Chameleon"></button>
+                                <button type="button" class="color-swatch" data-color="gradient-cyberpunk" title="Cyberpunk Pink-Blue" aria-label="Gradasi Cyberpunk"></button>
+                                <button type="button" class="color-swatch" data-color="gradient-forest" title="Forest Green-Yellow" aria-label="Gradasi Forest"></button>
+                                <button type="button" class="color-swatch" data-color="gradient-aurora" title="Aurora Blue-Green" aria-label="Gradasi Aurora"></button>
+                                <button type="button" class="color-swatch" data-color="gradient-midnight" title="Midnight Carbon" aria-label="Gradasi Midnight"></button>
                             </div>
                             <!-- Custom Dual Gradient Maker -->
                             <div class="custom-gradient-maker">
                                 <span class="custom-gradient-label"><i class="fa-solid fa-palette"></i> Gradasi Custom:</span>
                                 <input type="color" id="custom-grad-1" value="#ff0055" title="Warna Awal">
-                                <i class="fa-solid fa-arrow-right-long" style="font-size:0.7rem; color:var(--text-muted);"></i>
+                                <i class="fa-solid fa-arrow-right-long gradient-arrow-icon"></i>
                                 <input type="color" id="custom-grad-2" value="#00ffcc" title="Warna Akhir">
                                 <button type="button" id="btn-apply-custom-grad" class="btn btn-outline btn-xs">
                                     <i class="fa-solid fa-wand-magic-sparkles"></i> Pakai
@@ -510,7 +522,7 @@
                                 <span class="stat-number" id="stat-speed">180 km/h</span>
                             </div>
                             <div class="stat-progress-bar">
-                                <div class="stat-progress-fill" id="fill-speed" style="width: 30%;"></div>
+                                <div class="stat-progress-fill" id="fill-speed"></div>
                             </div>
                         </div>
                         
@@ -520,7 +532,7 @@
                                 <span class="stat-number" id="stat-accel">8.2s</span>
                             </div>
                             <div class="stat-progress-bar">
-                                <div class="stat-progress-fill" id="fill-accel" style="width: 40%;"></div>
+                                <div class="stat-progress-fill" id="fill-accel"></div>
                             </div>
                         </div>
                         
@@ -530,7 +542,7 @@
                                 <span class="stat-number" id="stat-eco">Sangat Bersih</span>
                             </div>
                             <div class="stat-progress-bar">
-                                <div class="stat-progress-fill" id="fill-eco" style="width: 90%;"></div>
+                                <div class="stat-progress-fill" id="fill-eco"></div>
                             </div>
                         </div>
                         
@@ -540,7 +552,7 @@
                                 <span class="stat-number" id="stat-flex">Standard</span>
                             </div>
                             <div class="stat-progress-bar">
-                                <div class="stat-progress-fill" id="fill-flex" style="width: 15%;"></div>
+                                <div class="stat-progress-fill" id="fill-flex"></div>
                             </div>
                         </div>
                         
@@ -550,7 +562,7 @@
                                 <span class="stat-number" id="stat-defense">Aman</span>
                             </div>
                             <div class="stat-progress-bar">
-                                <div class="stat-progress-fill" id="fill-defense" style="width: 50%;"></div>
+                                <div class="stat-progress-fill" id="fill-defense"></div>
                             </div>
                         </div>
                     </div>
@@ -562,13 +574,13 @@
                     </div>
                     
                     <!-- Selected Component Transform Controller -->
-                    <div id="transform-panel" class="transform-panel" style="margin-top: 15px;">
+                    <div id="transform-panel" class="transform-panel">
                         <h4>KOMPONEN TERPASANG:</h4>
-                        <div id="installed-parts-list" style="max-height: 120px; overflow-y: auto; background: rgba(0,0,0,0.3); border-radius: 4px; padding: 5px; margin-bottom: 8px; font-size: 0.7rem; color: var(--text-secondary);">
+                        <div id="installed-parts-list" class="installed-parts-list">
                             <!-- List item terpasang digenerate di JS -->
                         </div>
-                        <div class="transform-controls" id="transform-controls-wrap" style="display: none;">
-                            <button id="transform-delete" class="btn btn-danger btn-xs" style="width: 100%;"><i class="fa-solid fa-trash"></i> Jual / Hapus Komponen</button>
+                        <div class="transform-controls" id="transform-controls-wrap">
+                            <button id="transform-delete" class="btn btn-danger btn-xs transform-delete-btn"><i class="fa-solid fa-trash"></i> Jual / Hapus Komponen</button>
                         </div>
                     </div>
                 </aside>
@@ -612,22 +624,22 @@
                         </div>
                         
                         <!-- Terminal Console Logs Output -->
-                        <div class="terminal-console" id="terminal-console-output">
+                        <div class="terminal-console" id="terminal-console-output" aria-live="polite" aria-label="Output terminal negosiasi">
                             <!-- Terminal messages generated by JS -->
                         </div>
                         
                         <!-- Quick Terminal Buttons Panel -->
                         <div class="terminal-buttons-panel">
-                            <button class="term-btn" id="btn-term-accept"><span class="term-key">[Enter]</span><i class="fa-solid fa-handshake"></i> Terima</button>
-                            <button class="term-btn" id="btn-term-counter"><span class="term-key">[T]</span><i class="fa-solid fa-calculator"></i> Tawar</button>
-                            <button class="term-btn" id="btn-term-persuade"><span class="term-key">[R]</span><i class="fa-solid fa-face-smile-wink"></i> Rayu</button>
-                            <button class="term-btn" id="btn-term-skip"><span class="term-key">[Esc]</span><i class="fa-solid fa-forward"></i> Lewati</button>
+                            <button type="button" class="term-btn" id="btn-term-accept"><span class="term-key">[Enter]</span><i class="fa-solid fa-handshake"></i> Terima</button>
+                            <button type="button" class="term-btn" id="btn-term-counter"><span class="term-key">[T]</span><i class="fa-solid fa-calculator"></i> Tawar</button>
+                            <button type="button" class="term-btn" id="btn-term-persuade"><span class="term-key">[R]</span><i class="fa-solid fa-face-smile-wink"></i> Rayu</button>
+                            <button type="button" class="term-btn" id="btn-term-skip"><span class="term-key">[Esc]</span><i class="fa-solid fa-forward"></i> Lewati</button>
                         </div>
                         
                         <!-- Terminal Input Bar -->
                         <div class="terminal-input-wrap">
                             <span class="terminal-prompt">C:\CarLab\Negosiasi></span>
-                            <input type="text" id="terminal-cli-input" placeholder="Ketik perintah (misal: /tawar 65000, /terima, /lewati)..." autofocus>
+                            <input type="text" id="terminal-cli-input" aria-label="Input perintah terminal negosiasi" placeholder="Ketik perintah (misal: /tawar 65000, /rayu ban monster, /terima, /lewati)...">
                         </div>
                     </div>
                 </div>
@@ -635,11 +647,11 @@
         </section>
         
         <!-- Chassis Purchase Preview Modal (Large Fullscreen-style Modal) -->
-        <div class="modal-overlay hidden" id="chassis-preview-modal">
+        <div class="modal-overlay hidden" id="chassis-preview-modal" role="dialog" aria-modal="true" aria-labelledby="chassis-preview-title">
             <div class="modal-card chassis-preview-modal-card">
                 <div class="modal-header">
                     <h3 id="chassis-preview-title"><i class="fa-solid fa-car-side"></i> Konfirmasi Pembelian Mobil</h3>
-                    <button class="btn-close-modal" id="btn-close-chassis-preview">&times;</button>
+                    <button type="button" class="btn-close-modal" id="btn-close-chassis-preview" aria-label="Tutup pratinjau sasis">&times;</button>
                 </div>
                 <div class="chassis-preview-body">
                     <div class="chassis-preview-hero">
@@ -670,7 +682,7 @@
                                 <span class="chassis-stat-lbl"><i class="fa-solid fa-crown"></i> Tingkat Keren (Flex)</span>
                                 <span class="chassis-stat-val" id="chassis-preview-flex">50%</span>
                             </div>
-                            <div class="chassis-stat-box" style="grid-column: 1 / -1;">
+                            <div class="chassis-stat-box chassis-stat-box-full">
                                 <span class="chassis-stat-lbl"><i class="fa-solid fa-shield"></i> Kekuatan Tabrakan</span>
                                 <span class="chassis-stat-val" id="chassis-preview-defense">50%</span>
                             </div>
@@ -700,11 +712,11 @@
         </div>
 
         <!-- Part Purchase Preview Modal -->
-        <div class="modal-overlay hidden" id="part-preview-modal">
+        <div class="modal-overlay hidden" id="part-preview-modal" role="dialog" aria-modal="true" aria-labelledby="part-preview-title">
             <div class="modal-card chassis-preview-modal-card part-preview-modal-card">
                 <div class="modal-header">
                     <h3 id="part-preview-title"><i class="fa-solid fa-puzzle-piece"></i> Konfirmasi Pembelian Komponen</h3>
-                    <button class="btn-close-modal" id="btn-close-part-preview">&times;</button>
+                    <button type="button" class="btn-close-modal" id="btn-close-part-preview" aria-label="Tutup pratinjau komponen">&times;</button>
                 </div>
                 <div class="chassis-preview-body">
                     <div class="chassis-preview-hero part-preview-hero">
@@ -735,7 +747,7 @@
                                 <span class="chassis-stat-lbl"><i class="fa-solid fa-crown"></i> Tingkat Keren (Flex)</span>
                                 <span class="chassis-stat-val" id="part-preview-flex">--</span>
                             </div>
-                            <div class="chassis-stat-box" style="grid-column: 1 / -1;">
+                            <div class="chassis-stat-box chassis-stat-box-full">
                                 <span class="chassis-stat-lbl"><i class="fa-solid fa-shield"></i> Kekuatan Tabrakan</span>
                                 <span class="chassis-stat-val" id="part-preview-defense">--</span>
                             </div>
@@ -765,11 +777,11 @@
         </div>
 
         <!-- ================= TEST DRIVE & CRASH SIMULATION MODAL ================= -->
-        <div class="modal-overlay hidden" id="testdrive-modal">
+        <div class="modal-overlay hidden" id="testdrive-modal" role="dialog" aria-modal="true" aria-labelledby="testdrive-modal-title">
             <div class="modal-card testdrive-modal-card">
                 <div class="modal-header testdrive-header">
                     <div class="testdrive-header-title">
-                        <h3 id="testdrive-modal-title"><i class="fa-solid fa-flag-checkered"></i> Proving Ground: Uji Coba & Crash Test</h3>
+                        <h3 id="testdrive-modal-title"><i class="fa-solid fa-flag-checkered"></i> Proving Ground: Uji Coba &amp; Crash Test</h3>
                         <span class="testdrive-car-label" id="testdrive-car-name">Mobil Uji Coba</span>
                     </div>
                     <div class="testdrive-header-actions">
@@ -779,7 +791,7 @@
                         <button type="button" class="btn btn-sm btn-danger" id="btn-testdrive-reset">
                             <i class="fa-solid fa-arrow-rotate-left"></i> Reset
                         </button>
-                        <button class="btn-close-modal" id="btn-close-testdrive">&times;</button>
+                        <button type="button" class="btn-close-modal" id="btn-close-testdrive" aria-label="Tutup simulasi uji coba">&times;</button>
                     </div>
                 </div>
 
@@ -796,7 +808,7 @@
                                     <span class="speed-unit">KM/H</span>
                                 </div>
                                 <div class="speed-bar-wrap">
-                                    <div class="speed-bar-fill" id="td-speed-fill" style="width: 0%;"></div>
+                                    <div class="speed-bar-fill" id="td-speed-fill"></div>
                                 </div>
                             </div>
                             <div class="telemetry-records">
@@ -882,11 +894,11 @@
         </div>
 
         <!-- ================= PROFILE SETTINGS MODAL ================= -->
-        <div id="profile-settings-modal" class="modal-overlay hidden">
+        <div id="profile-settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
             <div class="modal-content profile-settings-content">
                 <div class="modal-header">
                     <h3 id="profile-modal-title"><i class="fa-solid fa-user-gear"></i> Pengaturan Profil Pengguna</h3>
-                    <button class="modal-close-btn" id="btn-close-profile-modal">&times;</button>
+                    <button type="button" class="modal-close-btn" id="btn-close-profile-modal" aria-label="Tutup pengaturan profil">&times;</button>
                 </div>
                 <div class="profile-settings-body">
                     <!-- 1. Rubah Username -->
@@ -1008,7 +1020,7 @@
                                         <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
                                         <span class="upload-title">Pilih / Seret Foto Dari Perangkat</span>
                                         <span class="upload-hint">Format JPG, PNG, atau WebP (Maks 5MB)</span>
-                                        <input type="file" id="input-avatar-upload" accept="image/*" class="upload-input-hidden" />
+                                        <input type="file" id="input-avatar-upload" accept="image/png,image/jpeg,image/webp" class="upload-input-hidden" />
                                     </div>
                                 </div>
 
@@ -1021,7 +1033,7 @@
                                         <span class="behavior-percentage" id="avatar-affinity-percent">88%</span>
                                     </div>
                                     <div class="behavior-progress-bar">
-                                        <div class="behavior-progress-fill" id="avatar-affinity-fill" style="width: 88%;"></div>
+                                        <div class="behavior-progress-fill" id="avatar-affinity-fill"></div>
                                     </div>
                                     <div class="behavior-desc" id="avatar-behavior-desc">
                                         Meningkatkan efektivitas negosiasi dan bujukan saat menghadapi buyer yang seirama dengan gayamu!
@@ -1088,8 +1100,8 @@
     </div>
     
     <!-- Application Logic -->
-    <script src="data.js?v=3"></script>
+    <script src="data.js?v=4"></script>
     <script src="car_photos.js?v=2"></script>
-    <script src="app.js?v=14"></script>
+    <script src="app.js?v=15"></script>
 </body>
 </html>

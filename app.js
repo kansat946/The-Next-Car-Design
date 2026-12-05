@@ -69,52 +69,62 @@ function formatCash(amount) {
 }
 
 
-// 7 AI Buyers
+// 7 Rule-Based Simulation Buyers
 const AI_BUYERS = [
     {
         id: "tambang",
         name: "🤠 Bos Tambang",
         desc: "Keras, pragmatis, hanya peduli ketahanan sasis dan fungsi nyata.",
+        storyGoal: "Mengejar target armada tahan banting di jalur tambang Kalimantan sebelum musim hujan.",
+        preferredStat: "defense",
         difficulty: "Hard",
         likes: ["wheel-monster", "wheel-tank", "front-ram", "pickup", "offroad", "military", "wheel-at-offroad", "wheel-mt-mud", "engine-v8"],
         hates: ["color-pink", "color-neon", "engine-electric", "neon-blue", "neon-pink", "neon-green"],
-        patience: 2,
+        patience: CONFIG.PATIENCE_HARD,
         persuadeArg: "Ban monster dan bumper pelindung baja ini sangat tangguh untuk melibas batu tambang Anda!"
     },
     {
         id: "eksekutif",
         name: "👔 Eksekutif Korporat",
         desc: "Kaku, elitis, mengedepankan prestise, kenyamanan profesional, dan status ramah lingkungan.",
+        storyGoal: "Memenuhi standar emisi rendah perusahaan sambil menyaingi armada direksi kompetitor.",
+        preferredStat: "eco",
         difficulty: "Medium",
         likes: ["sedan", "limo", "roof-solar", "color-black", "color-white", "engine-electric"],
         hates: ["exhaust-straight", "roof-siren", "color-neon", "color-pink", "suspension-ceper"],
-        patience: 3,
+        patience: CONFIG.PATIENCE_MEDIUM,
         persuadeArg: "Ini adalah kemewahan masa depan yang tenang dengan motor listrik dan panel surya untuk kenyamanan kerja."
     },
     {
         id: "sultan",
         name: "🎮 Sultan Millennial",
         desc: "Impulsif, suka viralitas, aktif sosmed, menyukai keunikan ekstrim bernilai flex.",
+        storyGoal: "Mencari mobil paling mencolok untuk acara car meet & konten video akhir pekan.",
+        preferredStat: "flex",
         difficulty: "Easy",
         likes: ["color-neon", "color-pink", "tabung-nos", "wheel-chrome-luxury", "roof-siren", "sports", "supercar", "hypercar", "neon-blue", "neon-pink", "neon-green", "suspension-ceper"],
         hates: ["color-black", "color-white", "van", "kei"],
-        patience: 5,
+        patience: CONFIG.PATIENCE_EASY,
         persuadeArg: "Rancangan ceper dengan neon kolong menyala dan Nitro NOS ini dijamin langsung viral dan trending topik 1 di seluruh media sosial!"
     },
     {
         id: "kolektor",
         name: "👴 Kolektor Tua",
         desc: "Sangat teliti, menghargai sejarah, keaslian klasik, dan rapi.",
+        storyGoal: "Melengkapi sayap pameran bersejarah di museum pribadinya sebelum pensiun.",
+        preferredStat: "flex",
         difficulty: "Hard",
         likes: ["classic", "sedan", "convertible", "color-white", "wheel-jdm-classic", "engine-rotary"],
         hates: ["tabung-nos", "engine-electric", "color-neon", "neon-blue", "neon-pink", "neon-green"],
-        patience: 2,
+        patience: CONFIG.PATIENCE_HARD,
         persuadeArg: "Ini adalah sasis restorasi orisinal bernuansa retro klasik dengan pengerjaan vintage."
     },
     {
         id: "sirkus",
         name: "🤡 Sirkus Manager",
         desc: "Penuh kejutan, tidak logis, menyukai mobil paling absurd dan aneh.",
+        storyGoal: "Menyiapkan kendaraan utama yang tak terlupakan untuk tur karnaval kota berikutnya.",
+        preferredStat: "flex",
         difficulty: "Easy",
         likes: ["extra-android", "roof-siren", "neon-pink", "color-pink"],
         hates: ["sedan", "hatchback", "color-black", "color-white"],
@@ -125,20 +135,24 @@ const AI_BUYERS = [
         id: "ibu",
         name: "👩 Ibu Komplek",
         desc: "Peduli keselamatan keluarga, kepraktisan, bagasi luas, ramah lingkungan, dan hemat.",
+        storyGoal: "Mengutamakan keselamatan keluarga untuk antar-jemput sekolah dan efisiensi harian.",
+        preferredStat: "eco",
         difficulty: "Medium",
         likes: ["hatchback", "mpv", "wagon", "van", "roof-solar", "color-white", "Cheapest", "engine-electric"],
         hates: ["exhaust-straight", "tabung-nos", "suspension-ceper", "color-pink", "color-neon"],
-        patience: 3,
+        patience: CONFIG.PATIENCE_MEDIUM,
         persuadeArg: "Sangat aman, hemat bahan bakar berkat motor listrik dan panel surya, serta bagasinya luas untuk belanjaan."
     },
     {
         id: "pembalap",
         name: "🏁 Pembalap Liar",
         desc: "Terobsesi kecepatan murni, spoiler karbon, nitro pendorong, sasis ceper, dan drift.",
+        storyGoal: "Memecahkan rekor catatan waktu sirkuit malam dan merebut gelar juara lokal.",
+        preferredStat: "speed",
         difficulty: "Medium",
         likes: ["sports", "supercar", "hypercar", "drift", "spoiler-carbon", "tabung-nos", "color-neon", "color-black", "wheel-slick-racing", "wheel-drift-hard", "suspension-ceper"],
         hates: ["wheel-tank", "van", "mpv", "military"],
-        patience: 3,
+        patience: CONFIG.PATIENCE_MEDIUM,
         persuadeArg: "Dengan spoiler serat karbon, coilovers ceper, dan tabung NOS, mobil ini akan melesat bagai anak panah di trek!"
     }
 ];
@@ -155,11 +169,14 @@ const RANKS = [
 
 // --- GAME STATE ---
 let gameState = {
-    cash: 20000000000000,
+    cash: CONFIG.STARTING_CASH_IDR,
     rank: 0, // index in RANKS
     stars: 0, // 0 - 10
     winStreak: 0,
     loseStreak: 0,
+    totalSales: 0,
+    buyerTrust: {}, // { [buyerId]: completedDealsCount }
+    onboardingDismissed: false,
     slots: [
         { occupied: false, car: null },
         { occupied: false, car: null },
@@ -479,191 +496,115 @@ function setLanguage(lang) {
 function applyAllTranslations() {
     const t = LANG[currentLang] || LANG.id;
 
-    // HUD
-    const lblModalKas = document.getElementById('lbl-modal-kas');
-    const lblWinStreak = document.getElementById('lbl-win-streak');
-    const lblGameStatus = document.getElementById('lbl-game-status');
-    const lblLangIndicator = document.getElementById('lbl-lang-indicator');
-    const currentLangFlag = document.getElementById('current-lang-flag');
-    const currentLangCode = document.getElementById('current-lang-code');
-    if (lblModalKas) lblModalKas.innerText = t.modalKas;
-    if (lblWinStreak) lblWinStreak.innerText = t.winStreak;
-    if (lblGameStatus) lblGameStatus.innerText = t.gameSpeed;
-    if (lblLangIndicator) lblLangIndicator.innerText = t.language;
-    if (currentLangFlag) currentLangFlag.innerText = currentLang === 'id' ? '🇮🇩' : '🇬🇧';
-    if (currentLangCode) currentLangCode.innerText = currentLang.toUpperCase();
+    // Element text mappings by selector
+    const textBySelector = [
+        ['#lbl-modal-kas', t.modalKas],
+        ['#lbl-win-streak', t.winStreak],
+        ['#intro-sub-account', t.intro_sub],
+        ['#label-username', t.label_username],
+        ['#label-studioname', t.label_studioname],
+        ['#btn-start-label', t.btn_start],
+        ['.workspace-area .section-title .section-desc', t.workspace_desc],
+        ['.ai-advisor-card .advisor-title', t.advisor_title],
+        ['.ai-advisor-card .advisor-sub', t.advisor_sub],
+        ['.special-order-card .order-title', t.special_order_title],
+        ['#btn-accept-order', t.special_order_btn],
+        ['.stats-summary-card h4', t.tips_title],
+        ['#btn-reset-game', currentLang === 'id' ? 'Hapus Akun & Reset Seluruh Data' : 'Delete Account & Reset All Data'],
+        ['#btn-export-save-url', currentLang === 'id' ? 'Ekspor Tautan Save (Bagikan Progres)' : 'Export Save Link (Share Progress)'],
+        ['#dealer-modal-title', t.dealer_title],
+        ['.variant-filters button[data-filter="all"]', t.filter_all],
+        ['.variant-filters button[data-filter="Cheapest"] span', t.filter_cheapest],
+        ['.variant-filters button[data-filter="BestSeller"] span', t.filter_bestseller],
+        ['.variant-filters button[data-filter="MostExpensive"] span', t.filter_mostexpensive],
+        ['.variant-filters button[data-filter="Classic"] span', t.filter_classic],
+        ['.price-display-container .price-label', t.spec_price_lbl],
+        ['.review-box h4', t.analyst_title],
+        ['#transform-panel h4', t.installed_parts_title],
+        ['#lbl-chassis-preview-price-sub', t.preview_modal_price_sub],
+        ['#lbl-chassis-preview-wallet-sub', t.preview_modal_wallet_sub],
+        ['#lbl-part-preview-price-sub', t.part_preview_price_sub],
+        ['#lbl-part-preview-wallet-sub', t.preview_modal_wallet_sub],
+        ['.showroom-header h2', t.showroom_title],
+        ['#onboarding-title', `<i class="fa-solid fa-compass"></i> ${currentLang === 'id' ? 'Panduan Transaksi Pertama' : 'First Transaction Guide'}`]
+    ];
+    textBySelector.forEach(([sel, val]) => {
+        const el = document.querySelector(sel);
+        if (!el) return;
+        if (sel === '#onboarding-title') el.innerHTML = val;
+        else el.innerText = val;
+    });
 
-    // Intro Screen
-    const introSub = document.getElementById('intro-sub-account');
-    const introTitle = document.getElementById('intro-account-title');
-    const lblUser = document.getElementById('label-username');
-    const lblStudio = document.getElementById('label-studioname');
-    const btnStart = document.getElementById('btn-start-label');
-    if (introSub) introSub.innerText = t.intro_sub;
-    if (introTitle) introTitle.innerHTML = `<i class="fa-solid fa-user-gear"></i> ${t.intro_account_title}`;
-    if (lblUser) lblUser.innerText = t.label_username;
-    if (lblStudio) lblStudio.innerText = t.label_studioname;
-    if (btnStart) btnStart.innerText = t.btn_start;
+    // Elements requiring icon markup
+    const htmlBySelector = [
+        ['#intro-account-title', `<i class="fa-solid fa-user-gear"></i> ${t.intro_account_title}`],
+        ['.workspace-area .section-title h3', `<i class="fa-solid fa-industry"></i> ${t.workspace_title}`],
+        ['#btn-ask-advisor', `<i class="fa-solid fa-wand-magic-sparkles"></i> ${t.advisor_btn}`],
+        ['.special-order-card .order-alert-badge', `<i class="fa-solid fa-circle-exclamation"></i> ${t.special_order_badge}`],
+        ['.challenge-card .challenge-title', `<i class="fa-solid fa-trophy text-orange"></i> ${t.challenge_title}`],
+        ['#btn-back-to-dashboard', `<i class="fa-solid fa-arrow-left"></i> ${t.btn_hub}`],
+        ['#btn-launch-sell', `<i class="fa-solid fa-rocket"></i> ${t.btn_sell_car}`],
+        ['#btn-studio-test-drive', `<i class="fa-solid fa-gauge-high"></i> ${t.btn_test_drive}`],
+        ['.canvas-alert', `<i class="fa-solid fa-info-circle"></i> ${t.canvas_alert}`],
+        ['#rot-reset', `<i class="fa-solid fa-undo"></i> ${t.rot_reset}`],
+        ['#btn-toggle-interior', `<i class="fa-solid fa-couch"></i> ${viewInteriorActive ? t.rot_interior_on : t.rot_interior_off}`],
+        ['.custom-gradient-label', `<i class="fa-solid fa-palette"></i> ${t.custom_grad_label}`],
+        ['#btn-apply-custom-grad', `<i class="fa-solid fa-wand-magic-sparkles"></i> ${t.btn_apply_grad}`],
+        ['#btn-clear-canvas', `<i class="fa-solid fa-trash-can"></i> ${t.btn_clear_canvas}`],
+        ['#transform-delete', `<i class="fa-solid fa-trash"></i> ${t.btn_del_part}`],
+        ['#chassis-preview-title', `<i class="fa-solid fa-car-side"></i> ${t.preview_modal_title}`],
+        ['#btn-cancel-chassis-preview', `<i class="fa-solid fa-xmark"></i> ${t.preview_modal_cancel}`],
+        ['#part-preview-title', `<i class="fa-solid fa-puzzle-piece"></i> ${t.part_preview_modal_title}`],
+        ['#btn-cancel-part-preview', `<i class="fa-solid fa-xmark"></i> ${t.preview_modal_cancel}`],
+        ['#btn-term-accept', `<span class="term-key">[Enter]</span><i class="fa-solid fa-handshake"></i> ${t.term_accept}`],
+        ['#btn-term-counter', `<span class="term-key">[T]</span><i class="fa-solid fa-calculator"></i> ${t.term_counter}`],
+        ['#btn-term-persuade', `<span class="term-key">[R]</span><i class="fa-solid fa-face-smile-wink"></i> ${t.term_persuade}`],
+        ['#btn-term-skip', `<span class="term-key">[Esc]</span><i class="fa-solid fa-forward"></i> ${t.term_skip}`]
+    ];
+    htmlBySelector.forEach(([sel, html]) => {
+        const el = document.querySelector(sel);
+        if (el) el.innerHTML = html;
+    });
 
-    // Dashboard Workspace Area
-    const wsTitle = document.querySelector('.workspace-area .section-title h3');
-    const wsDesc = document.querySelector('.workspace-area .section-title .section-desc');
-    if (wsTitle) wsTitle.innerHTML = `<i class="fa-solid fa-industry"></i> ${t.workspace_title}`;
-    if (wsDesc) wsDesc.innerText = t.workspace_desc;
-
+    // Multi-element translations & placeholders
     document.querySelectorAll('.slot-content-empty h4').forEach(el => el.innerText = t.slot_empty_title);
     document.querySelectorAll('.btn-open-dealer').forEach(el => el.innerText = t.slot_btn_dealer);
     document.querySelectorAll('.btn-edit-slot').forEach(el => el.innerHTML = `<i class="fa-solid fa-pen-ruler"></i> ${t.slot_btn_design}`);
     document.querySelectorAll('.btn-sell-slot').forEach(el => el.innerHTML = `<i class="fa-solid fa-rocket"></i> ${t.slot_btn_launch}`);
 
-    // AI Advisor & Special Orders
-    const advTitle = document.querySelector('.ai-advisor-card .advisor-title');
-    const advSub = document.querySelector('.ai-advisor-card .advisor-sub');
     const advInput = document.getElementById('advisor-input');
-    const btnAskAdv = document.getElementById('btn-ask-advisor');
-    if (advTitle) advTitle.innerText = t.advisor_title;
-    if (advSub) advSub.innerText = t.advisor_sub;
     if (advInput) advInput.placeholder = t.advisor_ph;
-    if (btnAskAdv) btnAskAdv.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> ${t.advisor_btn}`;
+    const dealerSearchEl = document.getElementById('dealer-search');
+    if (dealerSearchEl) dealerSearchEl.placeholder = t.dealer_search_ph;
+    const termInput = document.getElementById('terminal-cli-input');
+    if (termInput) termInput.placeholder = t.term_prompt_ph;
 
-    const soBadge = document.querySelector('.special-order-card .order-alert-badge');
-    const soTitle = document.querySelector('.special-order-card .order-title');
-    const btnAccept = document.getElementById('btn-accept-order');
-    if (soBadge) soBadge.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> ${t.special_order_badge}`;
-    if (soTitle) soTitle.innerText = t.special_order_title;
-    if (btnAccept) btnAccept.innerText = t.special_order_btn;
-
-    // Challenge Card & Stats Card
-    const chTitle = document.querySelector('.challenge-card .challenge-title');
     const chDesc = document.querySelector('.challenge-card .challenge-desc');
     const chStatus = document.getElementById('placement-status-text');
-    if (chTitle) chTitle.innerHTML = `<i class="fa-solid fa-trophy text-orange"></i> ${t.challenge_title}`;
     if (chDesc) chDesc.innerHTML = t.challenge_desc;
     if (chStatus && !gameState.inPlacement) chStatus.innerText = t.challenge_waiting;
 
-    const statsTitle = document.querySelector('.stats-summary-card h4');
-    const btnReset = document.getElementById('btn-reset-game');
-    if (statsTitle) statsTitle.innerText = t.tips_title;
-    if (btnReset) btnReset.innerText = t.btn_reset;
-
-    // Dealer Catalog Modal
-    const dealerTitle = document.getElementById('dealer-modal-title');
-    if (dealerTitle) dealerTitle.innerText = t.dealer_title;
-    const dealerSearchEl = document.getElementById('dealer-search');
-    if (dealerSearchEl) dealerSearchEl.placeholder = t.dealer_search_ph;
-
-    const filterAll = document.querySelector('.variant-filters button[data-filter="all"]');
-    const filterCheapest = document.querySelector('.variant-filters button[data-filter="Cheapest"] span');
-    const filterBestSeller = document.querySelector('.variant-filters button[data-filter="BestSeller"] span');
-    const filterMostExp = document.querySelector('.variant-filters button[data-filter="MostExpensive"] span');
-    const filterClassic = document.querySelector('.variant-filters button[data-filter="Classic"] span');
-    if (filterAll) filterAll.innerText = t.filter_all;
-    if (filterCheapest) filterCheapest.innerText = t.filter_cheapest;
-    if (filterBestSeller) filterBestSeller.innerText = t.filter_bestseller;
-    if (filterMostExp) filterMostExp.innerText = t.filter_mostexpensive;
-    if (filterClassic) filterClassic.innerText = t.filter_classic;
-
-    // Studio Screen
-    const btnBackHub = document.getElementById('btn-back-to-dashboard');
-    if (btnBackHub) btnBackHub.innerHTML = `<i class="fa-solid fa-arrow-left"></i> ${t.btn_hub}`;
-    const btnLaunchSell = document.getElementById('btn-launch-sell');
-    if (btnLaunchSell) btnLaunchSell.innerHTML = `<i class="fa-solid fa-rocket"></i> ${t.btn_sell_car}`;
-    const btnTestDrive = document.getElementById('btn-studio-test-drive');
-    if (btnTestDrive) btnTestDrive.innerHTML = `<i class="fa-solid fa-gauge-high"></i> ${t.btn_test_drive}`;
-
     const studioWalletInd = document.querySelector('.studio-wallet-indicator');
-    if (studioWalletInd) studioWalletInd.childNodes[0].nodeValue = `${t.studio_cash}: `;
-
-    const canvasAlert = document.querySelector('.canvas-alert');
-    if (canvasAlert) canvasAlert.innerHTML = `<i class="fa-solid fa-info-circle"></i> ${t.canvas_alert}`;
+    if (studioWalletInd && studioWalletInd.childNodes[0]) studioWalletInd.childNodes[0].nodeValue = `${t.studio_cash}: `;
 
     const rotLabels = document.querySelectorAll('.rotation-label');
     if (rotLabels[0]) rotLabels[0].innerHTML = `<i class="fa-solid fa-arrows-left-right"></i> ${t.rot_horizontal}`;
     if (rotLabels[1]) rotLabels[1].innerHTML = `<i class="fa-solid fa-arrows-up-down"></i> ${t.rot_vertical}`;
-    const rotResetBtn = document.getElementById('rot-reset');
-    if (rotResetBtn) rotResetBtn.innerHTML = `<i class="fa-solid fa-undo"></i> ${t.rot_reset}`;
-    const btnToggleInt = document.getElementById('btn-toggle-interior');
-    if (btnToggleInt) {
-        btnToggleInt.innerHTML = `<i class="fa-solid fa-couch"></i> ${viewInteriorActive ? t.rot_interior_on : t.rot_interior_off}`;
-    }
-
     const controlLabels = document.querySelectorAll('.canvas-controls .control-label');
     if (controlLabels[0]) controlLabels[0].innerText = t.color_paint_label;
     if (controlLabels[1]) controlLabels[1].innerText = t.editor_actions;
 
-    const customGradLbl = document.querySelector('.custom-gradient-label');
-    if (customGradLbl) customGradLbl.innerHTML = `<i class="fa-solid fa-palette"></i> ${t.custom_grad_label}`;
-    const btnApplyGrad = document.getElementById('btn-apply-custom-grad');
-    if (btnApplyGrad) btnApplyGrad.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> ${t.btn_apply_grad}`;
-
-    const btnClearCanvas = document.getElementById('btn-clear-canvas');
-    if (btnClearCanvas) btnClearCanvas.innerHTML = `<i class="fa-solid fa-trash-can"></i> ${t.btn_clear_canvas}`;
-
-    const specPriceLabel = document.querySelector('.price-display-container .price-label');
-    if (specPriceLabel) specPriceLabel.innerText = t.spec_price_lbl;
-    const analystHeading = document.querySelector('.review-box h4');
-    if (analystHeading) analystHeading.innerText = t.analyst_title;
-    const installedHeading = document.querySelector('#transform-panel h4');
-    if (installedHeading) installedHeading.innerText = t.installed_parts_title;
-    const btnDelPart = document.getElementById('transform-delete');
-    if (btnDelPart) btnDelPart.innerHTML = `<i class="fa-solid fa-trash"></i> ${t.btn_del_part}`;
-
-    // Chassis Preview Modal
-    const previewTitle = document.getElementById('chassis-preview-title');
-    if (previewTitle) previewTitle.innerHTML = `<i class="fa-solid fa-car-side"></i> ${t.preview_modal_title}`;
-    const btnCancelPreview = document.getElementById('btn-cancel-chassis-preview');
-    if (btnCancelPreview) btnCancelPreview.innerHTML = `<i class="fa-solid fa-xmark"></i> ${t.preview_modal_cancel}`;
-    const priceSub = document.getElementById('lbl-chassis-preview-price-sub');
-    if (priceSub) priceSub.innerText = t.preview_modal_price_sub;
-    const walletSub = document.getElementById('lbl-chassis-preview-wallet-sub');
-    if (walletSub) walletSub.innerText = t.preview_modal_wallet_sub;
-
-    // Part Preview Modal
-    const partPreviewTitle = document.getElementById('part-preview-title');
-    if (partPreviewTitle) partPreviewTitle.innerHTML = `<i class="fa-solid fa-puzzle-piece"></i> ${t.part_preview_modal_title}`;
-    const btnCancelPartPreview = document.getElementById('btn-cancel-part-preview');
-    if (btnCancelPartPreview) btnCancelPartPreview.innerHTML = `<i class="fa-solid fa-xmark"></i> ${t.preview_modal_cancel}`;
-    const partPriceSub = document.getElementById('lbl-part-preview-price-sub');
-    if (partPriceSub) partPriceSub.innerText = t.part_preview_price_sub;
-    const partWalletSub = document.getElementById('lbl-part-preview-wallet-sub');
-    if (partWalletSub) partWalletSub.innerText = t.preview_modal_wallet_sub;
-
-    // Terminal Screen
-    const showroomH2 = document.querySelector('.showroom-header h2');
-    if (showroomH2) showroomH2.innerText = t.showroom_title;
-    const btnTermAccept = document.getElementById('btn-term-accept');
-    const btnTermCounter = document.getElementById('btn-term-counter');
-    const btnTermPersuade = document.getElementById('btn-term-persuade');
-    const btnTermSkip = document.getElementById('btn-term-skip');
-    if (btnTermAccept) btnTermAccept.innerHTML = `<span class="term-key">[Enter]</span><i class="fa-solid fa-handshake"></i> ${t.term_accept}`;
-    if (btnTermCounter) btnTermCounter.innerHTML = `<span class="term-key">[T]</span><i class="fa-solid fa-calculator"></i> ${t.term_counter}`;
-    if (btnTermPersuade) btnTermPersuade.innerHTML = `<span class="term-key">[R]</span><i class="fa-solid fa-face-smile-wink"></i> ${t.term_persuade}`;
-    if (btnTermSkip) btnTermSkip.innerHTML = `<span class="term-key">[Esc]</span><i class="fa-solid fa-forward"></i> ${t.term_skip}`;
-
-    const termInput = document.getElementById('terminal-cli-input');
-    if (termInput) termInput.placeholder = t.term_prompt_ph;
-
-    // Sidebar Category Tabs in Studio
-    const tabSpans = document.querySelectorAll('.tabs-container .tab-btn');
-    tabSpans.forEach(btn => {
-        const tab = btn.dataset.tab;
+    const tabMap = {
+        ai_rec: t.tab_ai, wheels: t.tab_wheels, spoilers: t.tab_spoilers,
+        engines: t.tab_engines, exhausts: t.tab_exhausts, neon: t.tab_neon,
+        suspension: t.tab_suspension, roof: t.tab_roof, front: t.tab_front,
+        extras: t.tab_extras, stickers: t.tab_stickers, interior: t.tab_interior
+    };
+    document.querySelectorAll('.tabs-container .tab-btn').forEach(btn => {
         const span = btn.querySelector('span');
-        if (!span) return;
-        if (tab === 'ai_rec') span.innerText = t.tab_ai;
-        else if (tab === 'wheels') span.innerText = t.tab_wheels;
-        else if (tab === 'spoilers') span.innerText = t.tab_spoilers;
-        else if (tab === 'engines') span.innerText = t.tab_engines;
-        else if (tab === 'exhausts') span.innerText = t.tab_exhausts;
-        else if (tab === 'neon') span.innerText = t.tab_neon;
-        else if (tab === 'suspension') span.innerText = t.tab_suspension;
-        else if (tab === 'roof') span.innerText = t.tab_roof;
-        else if (tab === 'front') span.innerText = t.tab_front;
-        else if (tab === 'extras') span.innerText = t.tab_extras;
-        else if (tab === 'stickers') span.innerText = t.tab_stickers;
-        else if (tab === 'interior') span.innerText = t.tab_interior;
+        if (span && tabMap[btn.dataset.tab]) span.innerText = tabMap[btn.dataset.tab];
     });
 
-    // Re-render dynamic active parts or catalog
     if (dealerModal && !dealerModal.classList.contains('hidden')) {
         renderCategoryTabs();
     }
@@ -685,10 +626,6 @@ function selectLanguage(lang) {
     }
 }
 
-function applyLangToHUD() {
-    applyAllTranslations();
-}
-
 function createAccount() {
     try {
         const username = document.getElementById('input-username').value.trim();
@@ -704,13 +641,14 @@ function createAccount() {
         saveGameData();
         startGame();
     } catch (err) {
-        alert("Error in createAccount: " + err.stack);
+        console.error("Error in createAccount:", err);
+        alert(currentLang === 'id' ? "Gagal membuat akun. Silakan coba lagi." : "Failed to create account. Please try again.");
     }
 }
 
 function startGame() {
     try {
-        applyLangToHUD();
+        applyAllTranslations();
         // Update HUD avatar & studio name
         const avatar = document.getElementById('hud-avatar');
         const studioEl = document.getElementById('hud-studio-name');
@@ -729,7 +667,8 @@ function startGame() {
         // Initial parts drawer
         renderPartsDrawer('wheels');
     } catch (err) {
-        alert("Error in startGame: " + err.stack);
+        console.error("Error in startGame:", err);
+        alert(currentLang === 'id' ? "Terjadi kesalahan saat memulai game. Coba muat ulang halaman." : "An error occurred starting the game. Please refresh the page.");
     }
 }
 
@@ -1443,8 +1382,9 @@ function create3DCarGroup(chassisType, colorHex, parts, wheelsArrayRef, smokePar
         }
 
         // Offsets & sizing from customization
-        partMeshGroup.scale.set(part.scale, part.scale, part.scale);
-        partMeshGroup.rotation.y += part.rotation * (Math.PI / 180);
+        const partScale = part.scale || 1;
+        partMeshGroup.scale.set(partScale, partScale, partScale);
+        partMeshGroup.rotation.y += (part.rotation || 0) * (Math.PI / 180);
         if (part.flipped) {
             partMeshGroup.scale.x *= -1;
         }
@@ -1455,158 +1395,165 @@ function create3DCarGroup(chassisType, colorHex, parts, wheelsArrayRef, smokePar
     return group;
 }
 
+// Shared Three.js Stage Builder & Smoke Updater
+function createThreeStageContext(targetState, container, options) {
+    if (targetState.renderer) {
+        cancelAnimationFrame(targetState.animationId);
+        if (targetState.renderer.domElement && targetState.renderer.domElement.parentNode === container) {
+            container.removeChild(targetState.renderer.domElement);
+        }
+        targetState.renderer.dispose();
+    }
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(options.bgColor);
+    scene.fog = new THREE.FogExp2(options.bgColor, options.fogDensity);
+
+    const w = container.clientWidth || options.fallbackW;
+    const h = container.clientHeight || options.fallbackH;
+
+    const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+    camera.position.set(options.camX, options.camY, options.camZ);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setSize(w, h);
+    if (options.enableShadow) {
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    }
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI - 0.05;
+    controls.minDistance = options.minDistance;
+    controls.maxDistance = options.maxDistance;
+    if (options.autoRotate) {
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = options.autoRotateSpeed || 3.5;
+    }
+
+    const smokeGroup = new THREE.Group();
+    scene.add(smokeGroup);
+
+    targetState.scene = scene;
+    targetState.camera = camera;
+    targetState.renderer = renderer;
+    targetState.controls = controls;
+    targetState.smokeSystem = smokeGroup;
+
+    return { scene, camera, renderer, controls };
+}
+
+function updateSmokeParticles(smokeParticles, dt) {
+    smokeParticles.forEach(p => {
+        p.userData.life += dt;
+        if (p.userData.life >= p.userData.maxLife) {
+            p.userData.life = 0;
+            p.position.set(p.userData.exhaustX, p.userData.exhaustY, p.userData.exhaustZ);
+            p.material.opacity = 0.0;
+        } else {
+            p.position.x += p.userData.speedX * dt;
+            p.position.y += p.userData.speedY * dt;
+            p.position.z += p.userData.speedZ * dt;
+            const ratio = p.userData.life / p.userData.maxLife;
+            p.material.opacity = (1.0 - ratio) * 0.42;
+            p.scale.setScalar(1.0 + ratio * 2.5);
+        }
+    });
+}
+
+let studioResizeBound = false;
+let studioDndBound = false;
+
 // 3D Studio Setup
 function init3DStudio() {
     const container = document.getElementById('car-canvas-stage');
     if (!container) return;
 
-    // Dispose old studio scene
-    if (studio3D.renderer) {
-        cancelAnimationFrame(studio3D.animationId);
-        container.removeChild(studio3D.renderer.domElement);
-        studio3D.renderer.dispose();
+    const { scene, camera, renderer, controls } = createThreeStageContext(studio3D, container, {
+        bgColor: 0x06080d,
+        fogDensity: 0.06,
+        fallbackW: 600,
+        fallbackH: 300,
+        camX: 5.5,
+        camY: 2.5,
+        camZ: 7.0,
+        enableShadow: true,
+        minDistance: 3.2,
+        maxDistance: 12
+    });
+
+    if (!studioResizeBound) {
+        studioResizeBound = true;
+        window.addEventListener('resize', () => {
+            const c = document.getElementById('car-canvas-stage');
+            if (!c || !studio3D.renderer || !studio3D.camera) return;
+            const newW = c.clientWidth;
+            const newH = c.clientHeight;
+            if (newW && newH) {
+                studio3D.camera.aspect = newW / newH;
+                studio3D.camera.updateProjectionMatrix();
+                studio3D.renderer.setSize(newW, newH);
+            }
+        });
     }
 
-    // Hide old 2D wrappers
-    const oldChassis = document.getElementById('car-chassis-wrapper');
-    const oldParts = document.getElementById('parts-container');
-    if (oldChassis) oldChassis.style.display = 'none';
-    if (oldParts) oldParts.style.display = 'none';
-
-    // Scene
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x06080d);
-    scene.fog = new THREE.FogExp2(0x06080d, 0.06);
-
-    // Dimensions based on container client size for full responsiveness
-    const w = container.clientWidth || 600;
-    const h = container.clientHeight || 300;
-
-    // Camera
-    const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
-    camera.position.set(5.5, 2.5, 7.0);
-
-    // Renderer
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    renderer.setSize(w, h);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setPixelRatio(window.devicePixelRatio);
-    container.appendChild(renderer.domElement);
-
-    // Responsive Canvas Resize Listener
-    window.addEventListener('resize', () => {
-        if (!studio3D.renderer || !studio3D.camera) return;
-        const newW = container.clientWidth;
-        const newH = container.clientHeight;
-        if (newW && newH) {
-            studio3D.camera.aspect = newW / newH;
-            studio3D.camera.updateProjectionMatrix();
-            studio3D.renderer.setSize(newW, newH);
-        }
-    });
-
-    // HTML5 Drag and Drop component installer directly onto 3D stage
-    container.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'copy';
-        container.classList.add('drag-over');
-    });
-    container.addEventListener('dragleave', () => {
-        container.classList.remove('drag-over');
-    });
-    container.addEventListener('drop', (e) => {
-        e.preventDefault();
-        container.classList.remove('drag-over');
-        try {
-            const dataStr = e.dataTransfer.getData('application/json');
-            if (dataStr) {
-                const part = JSON.parse(dataStr);
-                buyAndInstallPart(part);
+    if (!studioDndBound) {
+        studioDndBound = true;
+        container.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            container.classList.add('drag-over');
+        });
+        container.addEventListener('dragleave', () => {
+            container.classList.remove('drag-over');
+        });
+        container.addEventListener('drop', (e) => {
+            e.preventDefault();
+            container.classList.remove('drag-over');
+            try {
+                const dataStr = e.dataTransfer.getData('application/json');
+                if (dataStr) {
+                    const part = JSON.parse(dataStr);
+                    buyAndInstallPart(part);
+                }
+            } catch (err) {
+                console.error("Drop error:", err);
             }
-        } catch (err) {
-            console.error("Drop error:", err);
-        }
-    });
+        });
+    }
 
-    // Controls
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
-    controls.maxPolarAngle = Math.PI - 0.05; // Allow seeing undercarriage
-    controls.minDistance = 3.2;
-    controls.maxDistance = 12;
-
-    // Lighting (Premium Studio Lights)
+    // Premium Studio Lights
     const ambient = new THREE.AmbientLight(0xffffff, 0.45);
     scene.add(ambient);
-
     const mainLight = new THREE.DirectionalLight(0xffffff, 0.85);
     mainLight.position.set(4, 8, 5);
     mainLight.castShadow = true;
     scene.add(mainLight);
-
     const fillLight = new THREE.DirectionalLight(0x00ffdd, 0.45);
     fillLight.position.set(-6, 4, -5);
     scene.add(fillLight);
-
     const rimLight = new THREE.SpotLight(0xffffff, 0.75, 12, Math.PI / 6, 0.4, 1);
     rimLight.position.set(0, 6, 0);
     scene.add(rimLight);
 
-    // Emitter smoke group
-    const smokeGroup = new THREE.Group();
-    scene.add(smokeGroup);
-
-    // Grid Floor
     const grid = new THREE.GridHelper(22, 22, 0x00ffcc, 0x1a2335);
     scene.add(grid);
 
-    studio3D.scene = scene;
-    studio3D.camera = camera;
-    studio3D.renderer = renderer;
-    studio3D.controls = controls;
-    studio3D.smokeSystem = smokeGroup;
-
-    // Render loop
     function animate() {
         studio3D.animationId = requestAnimationFrame(animate);
         const dt = studio3D.clock.getDelta();
         const elapsed = studio3D.clock.getElapsedTime();
 
-        // 1. Suspension Breathing / Hovering Animation
         if (studio3D.carGroup) {
             studio3D.carGroup.position.y = Math.sin(elapsed * 1.5) * 0.04;
-        }
-
-        // 2. Rolling Exhaust Smoke Particles Update
-        studio3D.smokeParticles.forEach(p => {
-            p.userData.life += dt;
-            if (p.userData.life >= p.userData.maxLife) {
-                // Respawn
-                p.userData.life = 0;
-                p.position.set(p.userData.exhaustX, p.userData.exhaustY, p.userData.exhaustZ);
-                p.material.opacity = 0.0;
-            } else {
-                p.position.x += p.userData.speedX * dt;
-                p.position.y += p.userData.speedY * dt;
-                p.position.z += p.userData.speedZ * dt;
-                
-                // Fade out opacity
-                const ratio = p.userData.life / p.userData.maxLife;
-                p.material.opacity = (1.0 - ratio) * 0.42;
-                p.scale.setScalar(1.0 + ratio * 2.5);
-            }
-        });
-
-        // 3. Siren Blink Animation
-        if (studio3D.carGroup) {
             const sirenLight = studio3D.carGroup.getObjectByProperty('type', 'PointLight');
-            if (sirenLight) {
-                // Alternating color
-                sirenLight.intensity = Math.sin(elapsed * 10) > 0 ? 3.0 : 0.0;
-            }
+            if (sirenLight) sirenLight.intensity = Math.sin(elapsed * 10) > 0 ? 3.0 : 0.0;
         }
+        updateSmokeParticles(studio3D.smokeParticles, dt);
 
         controls.update();
         renderer.render(scene, camera);
@@ -1663,49 +1610,32 @@ function updateStudio3DModel() {
 function initShowroom3D() {
     const container = document.getElementById('showroom-car-target');
     if (!container) return;
-    
-    // Reset interior view mode during showroom negotiations
     viewInteriorActive = false;
 
-    if (showroom3D.renderer) {
-        cancelAnimationFrame(showroom3D.animationId);
-        container.removeChild(showroom3D.renderer.domElement);
-        showroom3D.renderer.dispose();
-    }
+    const { scene, camera, renderer, controls } = createThreeStageContext(showroom3D, container, {
+        bgColor: 0x020306,
+        fogDensity: 0.05,
+        fallbackW: 500,
+        fallbackH: 250,
+        camX: 6.2,
+        camY: 2.2,
+        camZ: 6.5,
+        enableShadow: false,
+        minDistance: 3.5,
+        maxDistance: 10,
+        autoRotate: true,
+        autoRotateSpeed: 3.5
+    });
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x020306);
-    scene.fog = new THREE.FogExp2(0x020306, 0.05);
-
-    const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 100);
-    camera.position.set(6.2, 2.2, 6.5);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    container.appendChild(renderer.domElement);
-
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
-    controls.autoRotate = true;
-    controls.autoRotateSpeed = 3.5; // Constant rot speed
-    controls.minDistance = 3.5;
-    controls.maxDistance = 10;
-    controls.maxPolarAngle = Math.PI - 0.05; // Allow seeing undercarriage
-
-    // Premium Lights
     const ambient = new THREE.AmbientLight(0xffffff, 0.5);
     scene.add(ambient);
-
     const topSpot = new THREE.SpotLight(0xffffff, 1.8, 15, Math.PI / 4, 0.5, 1);
     topSpot.position.set(0, 7, 0);
     scene.add(topSpot);
-
     const backAccent = new THREE.DirectionalLight(0xff4c00, 0.65);
     backAccent.position.set(6, 3, 4);
     scene.add(backAccent);
 
-    // Base cylinder pedestal
     const pedestal = new THREE.Mesh(
         new THREE.CylinderGeometry(2.7, 2.9, 0.22, 32),
         new THREE.MeshStandardMaterial({ color: 0x111116, roughness: 0.35, metalness: 0.8 })
@@ -1713,42 +1643,14 @@ function initShowroom3D() {
     pedestal.position.y = -0.11;
     scene.add(pedestal);
 
-    const smokeGroup = new THREE.Group();
-    scene.add(smokeGroup);
-
-    showroom3D.scene = scene;
-    showroom3D.camera = camera;
-    showroom3D.renderer = renderer;
-    showroom3D.controls = controls;
-    showroom3D.smokeSystem = smokeGroup;
-
     function animate() {
         showroom3D.animationId = requestAnimationFrame(animate);
         const dt = showroom3D.clock.getDelta();
-        const elapsed = showroom3D.clock.getElapsedTime();
 
-        // 1. Roda berputar (rolling wheels) di showroom
         showroom3D.wheels.forEach(w => {
-            w.rotation.z -= 4.0 * dt; // spin
+            w.rotation.z -= 4.0 * dt;
         });
-
-        // 2. Asap knalpot mengepul di showroom
-        showroom3D.smokeParticles.forEach(p => {
-            p.userData.life += dt;
-            if (p.userData.life >= p.userData.maxLife) {
-                p.userData.life = 0;
-                p.position.set(p.userData.exhaustX, p.userData.exhaustY, p.userData.exhaustZ);
-                p.material.opacity = 0.0;
-            } else {
-                p.position.x += p.userData.speedX * dt;
-                p.position.y += p.userData.speedY * dt;
-                p.position.z += p.userData.speedZ * dt;
-                
-                const ratio = p.userData.life / p.userData.maxLife;
-                p.material.opacity = (1.0 - ratio) * 0.42;
-                p.scale.setScalar(1.0 + ratio * 2.5);
-            }
-        });
+        updateSmokeParticles(showroom3D.smokeParticles, dt);
 
         controls.update();
         renderer.render(scene, camera);
@@ -1785,7 +1687,6 @@ function updateShowroom3DModel(chassis, color, parts) {
 // --- ROTATION STATE ---
 let carRotX = 0;
 let carRotY = 0;
-const ROT_STEP = 30; // degrees per button click
 
 function applyCanvasRotation() {
     if (studio3D.carGroup) {
@@ -1923,8 +1824,6 @@ const filterBtns = document.querySelectorAll('.filter-btn');
 const studioCashVal = document.getElementById('studio-cash-val');
 const activeSlotName = document.getElementById('active-slot-name');
 const studioCarModelName = document.getElementById('studio-car-model-name');
-const carChassisWrapper = document.getElementById('car-chassis-wrapper');
-const partsContainer = document.getElementById('parts-container');
 const partsDrawer = document.querySelector('.parts-drawer');
 const tabButtons = document.querySelectorAll('.tab-btn');
 const colorSwatches = document.querySelectorAll('.color-swatch');
@@ -1949,24 +1848,173 @@ const showroomCarSpecs = document.getElementById('showroom-car-specs');
 const terminalConsole = document.getElementById('terminal-console-output');
 const terminalCliInput = document.getElementById('terminal-cli-input');
 
+// --- SHARED ACCESSIBILITY, SECURITY & STATS HELPERS ---
+const SAVE_SCHEMA_VERSION = 1;
+const MAX_URL_SAVE_LENGTH = 250000;
+const VALID_AVATAR_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i;
+
+function isValidAvatarDataUrl(url) {
+    return typeof url === 'string' && VALID_AVATAR_DATA_URL_RE.test(url.trim());
+}
+
+function encodeSaveBase64(obj) {
+    const json = JSON.stringify(obj);
+    const bytes = new TextEncoder().encode(json);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+}
+
+function decodeSaveBase64(str) {
+    const bin = atob(str);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function validateSavePayload(parsed) {
+    if (!parsed || typeof parsed !== 'object') return false;
+    const { account, game } = parsed;
+    if (!account || typeof account !== 'object' || typeof account.username !== 'string' || typeof account.studioName !== 'string') return false;
+    if (!account.username.trim() || !account.studioName.trim()) return false;
+    if (account.lang !== undefined && account.lang !== 'id' && account.lang !== 'en') return false;
+    if (account.avatar && account.avatar.dataUrl && !isValidAvatarDataUrl(account.avatar.dataUrl)) {
+        // Strip unsafe non-PNG/JPEG/WebP or external URLs rather than rejecting whole save
+        account.avatar.dataUrl = null;
+        if (account.avatar.mode === 'upload') account.avatar.mode = '3d';
+    }
+    if (!validateGameState(game)) return false;
+    return true;
+}
+
+function validateGameState(game) {
+    if (!game || typeof game !== 'object') return false;
+    if (typeof game.cash !== 'number' || !Number.isFinite(game.cash) || game.cash < 0) return false;
+    if (typeof game.rank !== 'number' || game.rank < 0 || game.rank > 6) return false;
+    if (typeof game.stars !== 'number' || game.stars < 0 || game.stars > 10) return false;
+    if (!Array.isArray(game.slots) || game.slots.length !== 3) return false;
+    for (const s of game.slots) {
+        if (!s || typeof s !== 'object' || typeof s.occupied !== 'boolean') return false;
+        if (s.occupied) {
+            if (!s.car || typeof s.car !== 'object' || typeof s.car.carId !== 'string' || !Array.isArray(s.car.parts)) return false;
+        }
+    }
+    return true;
+}
+
+function computeVehicleStats(carModel, parts = []) {
+    if (!carModel || !carModel.stats) {
+        return { speed: 200, accel: 6.0, eco: 50, flex: 20, defense: 50 };
+    }
+    let { speed, accel, eco, flex, defense } = carModel.stats;
+    parts.forEach(p => {
+        if (!p || !p.effect) return;
+        speed += p.effect.speed || 0;
+        accel += p.effect.accel || 0;
+        eco += p.effect.eco || 0;
+        flex += p.effect.flex || 0;
+        defense += p.effect.defense || 0;
+    });
+    return {
+        speed: Math.max(40, Math.min(650, speed)),
+        accel: Math.max(0.6, Math.min(25.0, accel)),
+        eco: Math.max(0, Math.min(100, eco)),
+        flex: Math.max(0, Math.min(100, flex)),
+        defense: Math.max(0, Math.min(100, defense))
+    };
+}
+
+// Accessible modal stack (Escape close, focus trap, focus return)
+const modalStack = [];
+
+function openAccessibleModal(modalEl, initialFocusSelector, onEscapeClose) {
+    if (!modalEl) return;
+    const prevFocus = document.activeElement;
+    modalEl.classList.remove('hidden');
+    modalStack.push({ modalEl, prevFocus, onEscapeClose });
+    const target = (initialFocusSelector && modalEl.querySelector(initialFocusSelector))
+        || modalEl.querySelector('button, input, textarea, [tabindex]:not([tabindex="-1"])');
+    if (target) setTimeout(() => target.focus(), 0);
+}
+
+function closeAccessibleModal(modalEl) {
+    if (!modalEl) return;
+    modalEl.classList.add('hidden');
+    const idx = modalStack.findIndex(m => m.modalEl === modalEl);
+    if (idx !== -1) {
+        const [{ prevFocus }] = modalStack.splice(idx, 1);
+        if (prevFocus && typeof prevFocus.focus === 'function' && document.contains(prevFocus)) {
+            prevFocus.focus();
+        }
+    }
+}
+
+document.addEventListener('keydown', (e) => {
+    if (modalStack.length === 0) return;
+    const top = modalStack[modalStack.length - 1];
+    if (top.modalEl.classList.contains('hidden')) return;
+
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        if (typeof top.onEscapeClose === 'function') top.onEscapeClose();
+        else closeAccessibleModal(top.modalEl);
+        return;
+    }
+
+    if (e.key === 'Tab') {
+        const focusables = Array.from(top.modalEl.querySelectorAll(
+            'button:not([disabled]):not(.hidden), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )).filter(el => el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+        }
+    }
+});
+
 // --- INITIALIZATION ---
 window.addEventListener('DOMContentLoaded', () => {
     try {
-        // Detect cloud/url save parameter
+        // Handle explicit URL ?save= import safely with validation & user confirmation
         const urlParams = new URLSearchParams(window.location.search);
         const urlSaveData = urlParams.get('save');
         if (urlSaveData) {
+            window.history.replaceState({}, document.title, window.location.pathname);
             try {
-                const decoded = atob(urlSaveData);
-                const parsed = JSON.parse(decoded);
-                if (parsed.account && parsed.game) {
+                if (urlSaveData.length > MAX_URL_SAVE_LENGTH) {
+                    throw new Error('Save payload exceeds maximum size.');
+                }
+                const parsed = decodeSaveBase64(urlSaveData);
+                if (!validateSavePayload(parsed)) {
+                    throw new Error('Invalid save schema.');
+                }
+                const existingAcc = localStorage.getItem('car_lab_account');
+                const existingSave = localStorage.getItem('keep_notes_car_lab_save');
+                const shouldImport = !existingAcc || confirm(
+                    currentLang === 'id'
+                        ? `Tautan ini berisi data save untuk "${parsed.account.username}" (${parsed.account.studioName}). Timpa progres lokal Anda saat ini?`
+                        : `This link contains save data for "${parsed.account.username}" (${parsed.account.studioName}). Overwrite your current local progress?`
+                );
+                if (shouldImport) {
+                    if (existingAcc || existingSave) {
+                        localStorage.setItem('car_lab_save_backup', JSON.stringify({
+                            account: existingAcc ? JSON.parse(existingAcc) : null,
+                            game: existingSave ? JSON.parse(existingSave) : null
+                        }));
+                    }
                     localStorage.setItem('car_lab_account', JSON.stringify(parsed.account));
                     localStorage.setItem('keep_notes_car_lab_save', JSON.stringify(parsed.game));
-                    window.history.replaceState({}, document.title, window.location.pathname);
-                    alert("⚠️ PROGRES SYNCED: Akun & progres game berhasil dimuat dari URL!");
+                    alert(currentLang === 'id' ? "✅ Akun & progres game berhasil diimpor dari tautan!" : "✅ Account & game progress imported from link!");
                 }
-            } catch(e) {
+            } catch (e) {
                 console.error("Gagal memuat URL sync:", e);
+                alert(currentLang === 'id' ? "⚠️ Tautan save tidak valid atau rusak dan diabaikan." : "⚠️ Save link is invalid or corrupted and was ignored.");
             }
         }
 
@@ -1975,18 +2023,23 @@ window.addEventListener('DOMContentLoaded', () => {
         const saved = localStorage.getItem('car_lab_account');
         if (saved) {
             try {
-                accountData = JSON.parse(saved);
-                currentLang = accountData.lang || 'id';
-                startGame();
-            } catch(e) {
-                // Corrupt data, show intro
+                const parsedAcc = JSON.parse(saved);
+                if (parsedAcc && typeof parsedAcc.username === 'string' && typeof parsedAcc.studioName === 'string') {
+                    accountData = parsedAcc;
+                    currentLang = (accountData.lang === 'en') ? 'en' : 'id';
+                    startGame();
+                } else {
+                    showIntroScreen();
+                }
+            } catch (e) {
                 showIntroScreen();
             }
         } else {
             showIntroScreen();
         }
     } catch (err) {
-        alert("Error in DOMContentLoaded: " + err.stack);
+        console.error("Error in DOMContentLoaded:", err);
+        alert(currentLang === 'id' ? "Terjadi kesalahan saat memuat aplikasi. Coba segarkan halaman." : "An error occurred loading the app. Please refresh.");
     }
 });
 
@@ -1995,21 +2048,40 @@ function showIntroScreen() {
     document.getElementById('dashboard-screen').classList.remove('active');
 }
 
-// Save and Load logic (LocalStorage Persistence)
+// Save and Load logic (LocalStorage Persistence — never auto-dumps save to URL)
 function saveGameData() {
-    localStorage.setItem('keep_notes_car_lab_save', JSON.stringify(gameState));
-    
-    // Auto-update URL query string with encoded base64 save data
+    try {
+        localStorage.setItem('keep_notes_car_lab_save', JSON.stringify(gameState));
+    } catch (e) {
+        console.error("Gagal menyimpan ke localStorage:", e);
+    }
+}
+
+function exportSaveShareLink() {
+    const warnMsg = currentLang === 'id'
+        ? 'Tautan ini berisi seluruh data save Anda (profil, kas, rank, dan foto avatar unggahan). Siapa pun yang menerima tautan ini dapat melihat isinya. Lanjutkan buat tautan?'
+        : 'This link encodes your entire save (profile, cash, rank, and uploaded avatar). Anyone with the link can inspect it. Continue creating link?';
+    if (!confirm(warnMsg)) return;
     try {
         const combined = {
+            v: SAVE_SCHEMA_VERSION,
             account: JSON.parse(localStorage.getItem('car_lab_account') || '{}'),
             game: gameState
         };
-        const encoded = btoa(JSON.stringify(combined));
-        const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname + "?save=" + encodeURIComponent(encoded);
-        window.history.replaceState({ path: newUrl }, '', newUrl);
+        const encoded = encodeSaveBase64(combined);
+        const shareUrl = window.location.protocol + "//" + window.location.host + window.location.pathname + "?save=" + encodeURIComponent(encoded);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(shareUrl).then(() => {
+                alert(currentLang === 'id' ? '✅ Tautan save disalin ke clipboard!' : '✅ Save link copied to clipboard!');
+            }).catch(() => {
+                prompt(currentLang === 'id' ? 'Salin tautan save Anda:' : 'Copy your save link:', shareUrl);
+            });
+        } else {
+            prompt(currentLang === 'id' ? 'Salin tautan save Anda:' : 'Copy your save link:', shareUrl);
+        }
     } catch (e) {
-        console.error("Gagal meng-update URL query save:", e);
+        console.error("Gagal mengekspor save:", e);
+        alert(currentLang === 'id' ? 'Gagal membuat tautan save.' : 'Failed to create save link.');
     }
 }
 
@@ -2017,15 +2089,21 @@ function loadGameData() {
     const saved = localStorage.getItem('keep_notes_car_lab_save');
     if (saved) {
         try {
-            gameState = JSON.parse(saved);
-            // Upgrade old starting cash balance based on active language
+            const parsed = JSON.parse(saved);
+            if (!validateGameState(parsed)) {
+                console.warn("Save data malformed, mempertahankan state default.");
+                return;
+            }
+            gameState = parsed;
             const minExpected = (currentLang === 'id') ? CONFIG.STARTING_CASH_IDR / 10 : CONFIG.STARTING_CASH_USD / 10;
             if (!gameState.cash || gameState.cash < minExpected) {
                 gameState.cash = getStartingCash();
             }
-            // Re-sync any missing structures just in case
             if (!gameState.winStreak) gameState.winStreak = 0;
             if (!gameState.loseStreak) gameState.loseStreak = 0;
+            if (!gameState.totalSales) gameState.totalSales = 0;
+            if (!gameState.buyerTrust || typeof gameState.buyerTrust !== 'object') gameState.buyerTrust = {};
+            if (gameState.onboardingDismissed === undefined) gameState.onboardingDismissed = false;
             if (gameState.inPlacement === undefined) gameState.inPlacement = false;
             if (gameState.placementProgress === undefined) gameState.placementProgress = 0;
             if (!gameState.placementStreak) gameState.placementStreak = [];
@@ -2045,15 +2123,13 @@ function updateHUD() {
     hudStarsContainer.innerHTML = '';
     
     if (gameState.rank === 6) {
-        // Mythic Immortal (Setara abadi, full gold stars)
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < CONFIG.MAX_STARS; i++) {
             const star = document.createElement('div');
             star.className = 'star-dot filled';
             hudStarsContainer.appendChild(star);
         }
     } else if (gameState.inPlacement) {
-        // Phase Placement: Shows placement streak stars
-        for (let i = 0; i < 7; i++) {
+        for (let i = 0; i < CONFIG.PLACEMENT_STEPS; i++) {
             const star = document.createElement('div');
             star.className = 'star-dot';
             if (i < gameState.placementProgress) {
@@ -2062,8 +2138,7 @@ function updateHUD() {
             hudStarsContainer.appendChild(star);
         }
     } else {
-        // Regular Tier: 10 Stars maximum
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < CONFIG.MAX_STARS; i++) {
             const star = document.createElement('div');
             star.className = 'star-dot';
             if (i < gameState.stars) {
@@ -2080,22 +2155,19 @@ function updateHUD() {
         if (gameState.rank === 6) {
             percentVal = 100;
         } else if (gameState.inPlacement) {
-            percentVal = Math.round((gameState.placementProgress / 7) * 100);
+            percentVal = Math.round((gameState.placementProgress / CONFIG.PLACEMENT_STEPS) * 100);
         } else {
-            percentVal = Math.round((gameState.stars / 10) * 100);
+            percentVal = Math.round((gameState.stars / CONFIG.MAX_STARS) * 100);
         }
         repPercentEl.innerText = `${percentVal}%`;
     }
-
-    // Render Pause Button UI
-    updatePauseButtonUI();
     
     hudStreak.innerText = `${gameState.winStreak} 🔥`;
     
     // Mythic Placement Board rendering
     if (gameState.inPlacement) {
         placementCard.classList.remove('hidden');
-        for (let i = 0; i < 7; i++) {
+        for (let i = 0; i < CONFIG.PLACEMENT_STEPS; i++) {
             const stepDot = document.getElementById(`pstep-${i}`);
             stepDot.className = 'placement-step';
             if (i < gameState.placementProgress) {
@@ -2104,38 +2176,42 @@ function updateHUD() {
                 stepDot.style.borderColor = 'var(--orange)';
             }
         }
-        placementStatusText.innerText = `Lolos ${gameState.placementProgress} dari 7 Buyer berturut-turut!`;
+        placementStatusText.innerText = `Lolos ${gameState.placementProgress} dari ${CONFIG.PLACEMENT_STEPS} Buyer berturut-turut!`;
     } else {
         placementCard.classList.add('hidden');
     }
-    
-    // Sync HUD Avatar
+
+    renderOnboardingChecklist();
     syncHUDAvatarDisplay();
-    
-    // Bankruptcy check
     checkBankruptcy();
 }
 
-function updatePauseButtonUI() {
-    const btnPause = document.getElementById('btn-pause-game');
-    const lblStatus = document.getElementById('lbl-game-status');
-    if (!btnPause) return;
-    
-    if (gameState.isPaused) {
-        // Paused state
-        btnPause.innerHTML = `<i class="fa-solid fa-play"></i> RESUME`;
-        btnPause.className = 'btn btn-danger btn-xs';
-        btnPause.style.borderColor = 'rgba(255, 51, 0, 0.4)';
-        btnPause.style.boxShadow = '0 0 10px rgba(255, 51, 0, 0.3)';
-        if (lblStatus) lblStatus.innerHTML = `GAME SPEED: <span style="color: var(--red); font-weight: bold;">PAUSED</span>`;
-    } else {
-        // Running state
-        btnPause.innerHTML = `<i class="fa-solid fa-pause"></i> PAUSE`;
-        btnPause.className = 'btn btn-warning btn-xs';
-        btnPause.style.borderColor = 'rgba(255, 170, 0, 0.3)';
-        btnPause.style.boxShadow = 'none';
-        if (lblStatus) lblStatus.innerHTML = `GAME SPEED: <span style="color: var(--green); font-weight: bold;">NORMAL</span>`;
+function renderOnboardingChecklist() {
+    const card = document.getElementById('onboarding-checklist');
+    if (!card) return;
+    const isCompletedFirstSale = (gameState.totalSales || 0) > 0 || gameState.stars > 0 || gameState.rank > 0;
+    if (gameState.onboardingDismissed || isCompletedFirstSale) {
+        card.classList.add('hidden');
+        return;
     }
+    card.classList.remove('hidden');
+    const hasChassis = gameState.slots.some(s => s.occupied);
+    const hasThreeParts = gameState.slots.some(s => s.occupied && s.car && Array.isArray(s.car.parts) && s.car.parts.length >= 3);
+
+    const stepStates = [
+        ['#onboard-step-1', hasChassis, currentLang === 'id' ? '1. Klik slot kosong & beli sasis' : '1. Click an empty slot & buy chassis'],
+        ['#onboard-step-2', hasThreeParts, currentLang === 'id' ? '2. Pasang min. 3 komponen di Studio' : '2. Install min. 3 parts in Studio'],
+        ['#onboard-step-3', isCompletedFirstSale, currentLang === 'id' ? '3. Luncurkan & selesaikan negosiasi' : '3. Launch & complete negotiation']
+    ];
+    stepStates.forEach(([sel, done, label]) => {
+        const el = document.querySelector(sel);
+        if (!el) return;
+        el.classList.toggle('done', done);
+        const icon = el.querySelector('i');
+        if (icon) icon.className = done ? 'fa-solid fa-circle-check' : 'fa-regular fa-circle';
+        const span = el.querySelector('span');
+        if (span) span.innerText = label;
+    });
 }
 
 
@@ -2177,18 +2253,37 @@ function renderDashboardSlots() {
         
         if (slot.occupied) {
             card.classList.remove('empty');
+            card.removeAttribute('tabindex');
+            card.removeAttribute('role');
             emptyView.classList.add('hidden');
             activeView.classList.remove('hidden');
             
             // Populate active details
             const carModel = CARS_CATALOG.find(c => c.id === slot.car.carId);
-            activeView.querySelector('.slot-car-name').innerText = carModel.name;
-            activeView.querySelector('.slot-parts-count').innerText = slot.car.parts.length;
+            activeView.querySelector('.slot-car-name').innerText = carModel ? carModel.name : (slot.car.carName || 'Mobil');
+            const partsCount = Array.isArray(slot.car.parts) ? slot.car.parts.length : 0;
+            activeView.querySelector('.slot-parts-count').innerText = partsCount;
             activeView.querySelector('.slot-invest').innerText = `${formatCash(slot.car.investment)}`;
+
+            // Show minimum 3 components requirement upfront before user clicks Sell
+            const minHintEl = activeView.querySelector('.slot-min-parts-hint');
+            if (minHintEl) {
+                if (partsCount < 3) {
+                    minHintEl.classList.remove('ready');
+                    minHintEl.innerText = currentLang === 'id'
+                        ? `⚠️ Butuh min. 3 komponen untuk dijual (${partsCount}/3)`
+                        : `⚠️ Needs min. 3 parts to sell (${partsCount}/3)`;
+                } else {
+                    minHintEl.classList.add('ready');
+                    minHintEl.innerText = currentLang === 'id'
+                        ? `✅ Siap diluncurkan (${partsCount} komponen)`
+                        : `✅ Ready to launch (${partsCount} parts)`;
+                }
+            }
             
             // Preview: Menggunakan foto asli mobil yang dipilih saat beli di katalog
             const previewWrap = activeView.querySelector('.slot-car-preview');
-            const photoUrl = (typeof CAR_PHOTOS !== 'undefined') && CAR_PHOTOS[carModel.name];
+            const photoUrl = carModel && (typeof CAR_PHOTOS !== 'undefined') && CAR_PHOTOS[carModel.name];
             if (photoUrl) {
                 const fallbackSvg = CHASSIS_SVG[carModel.baseChassis] || '';
                 const img = document.createElement('img');
@@ -2199,7 +2294,7 @@ function renderDashboardSlots() {
                 img.onerror = function() { previewWrap.innerHTML = fallbackSvg; };
                 previewWrap.innerHTML = '';
                 previewWrap.appendChild(img);
-            } else {
+            } else if (carModel) {
                 const svgContent = CHASSIS_SVG[carModel.baseChassis];
                 let gradCol1 = null, gradCol2 = null;
                 if (slot.car.color && slot.car.color.startsWith('custom-grad:')) {
@@ -2226,10 +2321,13 @@ function renderDashboardSlots() {
             }
         } else {
             card.classList.add('empty');
+            card.setAttribute('tabindex', '0');
+            card.setAttribute('role', 'button');
             emptyView.classList.remove('hidden');
             activeView.classList.add('hidden');
         }
     });
+    renderOnboardingChecklist();
 }
 
 // --- GLOBAL TIMERS & EVENT TICKER ---
@@ -2281,39 +2379,22 @@ function showSpecialOrderNotification() {
     }
 
     const banner = document.createElement('div');
-    banner.style.cssText = `
-        position: fixed;
-        top: 25px;
-        left: 50%;
-        transform: translateX(-50%) translateY(-120px);
-        background: rgba(6, 7, 10, 0.95);
-        border: 2px solid var(--orange);
-        box-shadow: 0 0 25px rgba(255, 102, 0, 0.45), inset 0 0 10px rgba(255, 102, 0, 0.2);
-        border-radius: 8px;
-        padding: 12px 24px;
-        z-index: 99999;
-        display: flex;
-        align-items: center;
-        gap: 15px;
-        font-family: 'Orbitron', var(--font-tech), sans-serif;
-        color: #fff;
-        transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        pointer-events: none;
-    `;
+    banner.className = 'special-order-toast';
+    banner.setAttribute('role', 'status');
     banner.innerHTML = `
-        <div style="font-size: 1.6rem; color: var(--orange);"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div class="special-order-toast-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
         <div>
-            <div style="font-weight: 900; font-size: 0.85rem; letter-spacing: 1.5px; color: var(--orange);">MISI KHUSUS MASUK!</div>
-            <div style="font-size: 0.70rem; color: var(--text-secondary); margin-top: 2px;">Seorang klien mengirimkan pesanan spesifikasi khusus ke Terminal!</div>
+            <div class="special-order-toast-title">MISI KHUSUS MASUK!</div>
+            <div class="special-order-toast-desc">Seorang klien mengirimkan pesanan spesifikasi khusus ke Terminal!</div>
         </div>
     `;
     document.body.appendChild(banner);
 
-    setTimeout(() => { banner.style.transform = 'translateX(-50%) translateY(0)'; }, 100);
+    setTimeout(() => { banner.classList.add('show'); }, 100);
     setTimeout(() => {
-        banner.style.transform = 'translateX(-50%) translateY(-150px)';
+        banner.classList.remove('show');
         setTimeout(() => { banner.remove(); }, 600);
-    }, 4200);
+    }, CONFIG.BANNER_HIDE_DELAY + 700);
 }
 
 function startSpecialOrderTriggers() {
@@ -2406,9 +2487,9 @@ function updateOrderTimerDisplay() {
 // --- CATALOG DEALER LOGIC ---
 
 function openDealerCatalog() {
-    dealerModal.classList.remove('hidden');
     renderCategoryTabs();
     renderCatalogGrid("all");
+    openAccessibleModal(dealerModal, '#dealer-search');
 }
 
 function renderCategoryTabs() {
@@ -2465,6 +2546,8 @@ function renderCatalogGrid(catFilter = "all", varFilter = "all", searchStr = "")
     list.forEach(car => {
         const card = document.createElement('div');
         card.className = 'catalog-car-card';
+        card.tabIndex = 0;
+        card.setAttribute('role', 'button');
         const photoUrl = (typeof CAR_PHOTOS !== 'undefined') && CAR_PHOTOS[car.name];
         const visualContent = photoUrl 
             ? `<div class="catalog-car-photo-wrap">
@@ -2482,14 +2565,19 @@ function renderCatalogGrid(catFilter = "all", varFilter = "all", searchStr = "")
                 <h4>${car.name}</h4>
                 <p class="desc">${car.description}</p>
                 <div class="catalog-price-row">
-                    <span class="catalog-inv-badge">💰 {formatCash(car.price)}</span>
+                    <span class="catalog-inv-badge">💰 ${formatCash(car.price)}</span>
                 </div>
             </div>
         `;
         
         card.addEventListener('click', () => {
-            // Open full chassis preview modal before purchasing
             openChassisPurchasePreview(car);
+        });
+        card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openChassisPurchasePreview(car);
+            }
         });
         
         carCatalogGrid.appendChild(card);
@@ -2562,12 +2650,12 @@ function openChassisPurchasePreview(car) {
     const btnConfirm = document.getElementById('btn-confirm-buy-chassis');
     btnConfirm.innerHTML = `<i class="fa-solid fa-cart-shopping"></i> ${currentLang === 'id' ? 'Beli Sasis Sekarang' : 'Buy Chassis Now'} (${formatCash(car.price)})`;
 
-    modal.classList.remove('hidden');
+    openAccessibleModal(modal, '#btn-confirm-buy-chassis', closeChassisPurchasePreview);
 }
 
 function closeChassisPurchasePreview() {
     const modal = document.getElementById('chassis-preview-modal');
-    if (modal) modal.classList.add('hidden');
+    if (modal) closeAccessibleModal(modal);
     pendingPurchaseCar = null;
 }
 
@@ -2602,7 +2690,7 @@ function selectChassisForActiveSlot(carCatalogItem) {
     
     saveGameData();
     closeChassisPurchasePreview();
-    dealerModal.classList.add('hidden');
+    closeAccessibleModal(dealerModal);
     renderDashboardSlots();
     updateHUD();
     openStudioEditor(activeSlotIndex);
@@ -2624,7 +2712,7 @@ function openStudioEditor(slotIdx) {
     const btnToggleInterior = document.getElementById('btn-toggle-interior');
     if (btnToggleInterior) {
         btnToggleInterior.innerHTML = `<i class="fa-solid fa-couch"></i> Interior: OFF`;
-        btnToggleInterior.style.background = "rgba(0, 255, 204, 0.15)";
+        btnToggleInterior.classList.remove('active');
     }
     
     // Setup Header & DOM
@@ -2750,6 +2838,8 @@ function renderPartsDrawer(category) {
         const card = document.createElement('div');
         card.className = `part-card ${isRec ? 'recommended-glow' : ''}`;
         card.draggable = true;
+        card.tabIndex = 0;
+        card.setAttribute('role', 'button');
         card.innerHTML = `
             <div class="part-icon-preview">${part.svg}</div>
             <div class="part-info">
@@ -2768,12 +2858,27 @@ function renderPartsDrawer(category) {
         card.addEventListener('click', () => {
             openPartPurchasePreview(part);
         });
+        card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openPartPurchasePreview(part);
+            }
+        });
 
         // Attach tooltip on hover/right-click
         attachPartTooltip(card, part);
         
         partsDrawer.appendChild(card);
     });
+}
+
+function getPartReplacePrefix(partId) {
+    if (!partId) return null;
+    const prefixes = [
+        'wheel-', 'suspension-', 'interior-seat-', 'interior-wheel-',
+        'interior-rollcage', 'interior-led-', 'neon-', 'roof-', 'front-', 'spoiler-'
+    ];
+    return prefixes.find(p => partId.startsWith(p)) || null;
 }
 
 // Fullscreen-style Part Purchase Preview Modal
@@ -2821,48 +2926,37 @@ function openPartPurchasePreview(part) {
     // Calculate baseline stats of current car without temporary preview
     const slot = gameState.slots[activeSlotIndex];
     const carModel = CARS_CATALOG.find(c => c.id === slot.car.carId);
-    let curSpeed = carModel.stats.speed;
-    let curAccel = carModel.stats.accel;
-    let curEco = carModel.stats.eco;
-    let curFlex = carModel.stats.flex;
-    let curDefense = carModel.stats.defense;
+    const prefix = getPartReplacePrefix(part.id);
+    const replacingPart = prefix ? placedParts.find(p => p.templateId.startsWith(prefix)) : null;
 
-    placedParts.forEach(p => {
-        curSpeed += p.effect.speed;
-        curAccel += p.effect.accel;
-        curEco += p.effect.eco;
-        curFlex += p.effect.flex;
-        curDefense += p.effect.defense;
-    });
+    const netSpeed = part.effect.speed - (replacingPart ? replacingPart.effect.speed : 0);
+    const netAccel = part.effect.accel - (replacingPart ? replacingPart.effect.accel : 0);
+    const netEco = part.effect.eco - (replacingPart ? replacingPart.effect.eco : 0);
+    const netFlex = part.effect.flex - (replacingPart ? replacingPart.effect.flex : 0);
+    const netDef = part.effect.defense - (replacingPart ? replacingPart.effect.defense : 0);
 
-    // Check if new part replaces an existing part of the same prefix
-    let replacingPart = null;
-    let prefix = null;
-    if (part.id.startsWith('wheel-')) prefix = 'wheel-';
-    else if (part.id.startsWith('interior-seat-')) prefix = 'interior-seat-';
-    else if (part.id.startsWith('interior-wheel-')) prefix = 'interior-wheel-';
-    else if (part.id.startsWith('interior-rollcage')) prefix = 'interior-rollcage';
-    else if (part.id.startsWith('interior-led-')) prefix = 'interior-led-';
-    else if (part.id.startsWith('neon-')) prefix = 'neon-';
-    else if (part.id.startsWith('roof-')) prefix = 'roof-';
-    else if (part.id.startsWith('front-')) prefix = 'front-';
-    else if (part.id.startsWith('spoiler-')) prefix = 'spoiler-';
-
-    if (prefix) {
-        replacingPart = placedParts.find(p => p.templateId.startsWith(prefix));
+    // Preview on 3D Car Model without committing save
+    if (previewOriginalParts === null) {
+        previewOriginalParts = JSON.parse(JSON.stringify(placedParts));
     }
 
-    let netSpeed = part.effect.speed - (replacingPart ? replacingPart.effect.speed : 0);
-    let netAccel = part.effect.accel - (replacingPart ? replacingPart.effect.accel : 0);
-    let netEco = part.effect.eco - (replacingPart ? replacingPart.effect.eco : 0);
-    let netFlex = part.effect.flex - (replacingPart ? replacingPart.effect.flex : 0);
-    let netDef = part.effect.defense - (replacingPart ? replacingPart.effect.defense : 0);
+    const tempPlaced = JSON.parse(JSON.stringify(placedParts));
+    if (prefix) {
+        const existIdx = tempPlaced.findIndex(p => p.templateId.startsWith(prefix));
+        if (existIdx !== -1) tempPlaced.splice(existIdx, 1);
+    }
+    tempPlaced.push({
+        id: 'preview-temp-part',
+        templateId: part.id,
+        name: part.name,
+        price: part.price,
+        effect: part.effect,
+        scale: 1,
+        rotation: 0,
+        flipped: false
+    });
 
-    let predSpeed = Math.max(40, Math.min(650, curSpeed + netSpeed));
-    let predAccel = Math.max(0.6, Math.min(25.0, curAccel + netAccel));
-    let predEco = Math.max(0, Math.min(100, curEco + netEco));
-    let predFlex = Math.max(0, Math.min(100, curFlex + netFlex));
-    let predDef = Math.max(0, Math.min(100, curDefense + netDef));
+    const pred = computeVehicleStats(carModel, tempPlaced);
 
     function formatDiff(diffVal, isLowerBetter = false) {
         if (diffVal === 0) return '<span class="part-stat-diff neutral">(+0)</span>';
@@ -2873,52 +2967,26 @@ function openPartPurchasePreview(part) {
     }
 
     const speedEl = document.getElementById('part-preview-speed');
-    if (speedEl) speedEl.innerHTML = `${predSpeed} km/h ${formatDiff(netSpeed)}`;
+    if (speedEl) speedEl.innerHTML = `${pred.speed} km/h ${formatDiff(netSpeed)}`;
     const accelEl = document.getElementById('part-preview-accel');
-    if (accelEl) accelEl.innerHTML = `${predAccel.toFixed(1)}s ${formatDiff(Number(netAccel.toFixed(1)), true)}`;
+    if (accelEl) accelEl.innerHTML = `${pred.accel.toFixed(1)}s ${formatDiff(Number(netAccel.toFixed(1)), true)}`;
     const ecoEl = document.getElementById('part-preview-eco');
-    if (ecoEl) ecoEl.innerHTML = `${predEco}% ${formatDiff(netEco)}`;
+    if (ecoEl) ecoEl.innerHTML = `${pred.eco}% ${formatDiff(netEco)}`;
     const flexEl = document.getElementById('part-preview-flex');
-    if (flexEl) flexEl.innerHTML = `${predFlex}% ${formatDiff(netFlex)}`;
+    if (flexEl) flexEl.innerHTML = `${pred.flex}% ${formatDiff(netFlex)}`;
     const defEl = document.getElementById('part-preview-defense');
-    if (defEl) defEl.innerHTML = `${predDef}% ${formatDiff(netDef)}`;
-
-    // Preview on 3D Car Model without committing save
-    if (previewOriginalParts === null) {
-        previewOriginalParts = JSON.parse(JSON.stringify(placedParts));
-    }
-
-    // Add temporary part clone to placedParts & re-render 3D car model
-    const tempPlaced = JSON.parse(JSON.stringify(placedParts));
-    if (prefix) {
-        const existIdx = tempPlaced.findIndex(p => p.templateId.startsWith(prefix));
-        if (existIdx !== -1) tempPlaced.splice(existIdx, 1);
-    }
-    const snap = getSnapPoint(part.id);
-    tempPlaced.push({
-        id: 'preview-temp-part',
-        templateId: part.id,
-        name: part.name,
-        price: part.price,
-        effect: part.effect,
-        svg: part.svg,
-        x: snap.x,
-        y: snap.y,
-        scale: snap.scale,
-        rotation: 0,
-        flipped: false
-    });
+    if (defEl) defEl.innerHTML = `${pred.defense}% ${formatDiff(netDef)}`;
 
     placedParts = tempPlaced;
     updateStudio3DModel();
     renderPlacedParts();
 
-    modal.classList.remove('hidden');
+    openAccessibleModal(modal, '#btn-confirm-buy-part', () => closePartPurchasePreview(true));
 }
 
 function closePartPurchasePreview(revertPreview = true) {
     const modal = document.getElementById('part-preview-modal');
-    if (modal) modal.classList.add('hidden');
+    if (modal) closeAccessibleModal(modal);
     
     if (revertPreview && previewOriginalParts !== null) {
         placedParts = previewOriginalParts;
@@ -2942,76 +3010,27 @@ function buyAndInstallPart(part) {
     addPartToCanvas(part);
 }
 
-
-// Snap mount points per part type — koordinat default yang presisi di canvas stage (600x300px)
-const SNAP_MOUNT_POINTS = {
-    'wheel-':     { x: 200, y: 195, scale: 1.0 }, // posisi roda depan
-    'spoiler-':   { x: 420, y: 55,  scale: 1.0 }, // belakang atas bodi
-    'engine-':    { x: 300, y: 130, scale: 1.0 }, // tengah bodi
-    'exhaust-':   { x: 495, y: 170, scale: 1.0 }, // samping belakang kanan
-    'neon-':      { x: 300, y: 210, scale: 1.0 }, // bawah bodi tengah
-    'suspension-':{ x: 300, y: 185, scale: 1.0 }, // bawah tengah
-    'roof-':      { x: 300, y: 60,  scale: 1.0 }, // atap tengah
-    'front-':     { x: 65,  y: 145, scale: 1.0 }, // bumper depan
-    'extra-':     { x: 320, y: 100, scale: 0.8 }, // interior dashboard
-    'tabung-':    { x: 380, y: 145, scale: 0.9 }, // samping tengah
-    'sticker-':   { x: 300, y: 140, scale: 1.0 }, // tengah bodi
-    'interior-':  { x: 300, y: 120, scale: 0.9 }, // kabin interior
-};
-
-function getSnapPoint(partId) {
-    for (const [prefix, snap] of Object.entries(SNAP_MOUNT_POINTS)) {
-        if (partId.startsWith(prefix)) return { ...snap };
-    }
-    return { x: 300, y: 150, scale: 1 };
-}
-
-function addPartToCanvas(partTemplate, x, y, scale, rotation = 0, flipped = false) {
-    // Auto snap: jika x/y tidak diberikan, gunakan mount point default per tipe komponen
-    if (x === undefined || x === null) {
-        const snap = getSnapPoint(partTemplate.id);
-        x = snap.x; y = snap.y; scale = scale ?? snap.scale;
-    } else {
-        scale = scale ?? 1;
-    }
-
-    // Modular auto-replace logic
-    let prefix = null;
-    if (partTemplate.id.startsWith('wheel-')) prefix = 'wheel-';
-    else if (partTemplate.id.startsWith('interior-seat-')) prefix = 'interior-seat-';
-    else if (partTemplate.id.startsWith('interior-wheel-')) prefix = 'interior-wheel-';
-    else if (partTemplate.id.startsWith('interior-rollcage')) prefix = 'interior-rollcage';
-    else if (partTemplate.id.startsWith('interior-led-')) prefix = 'interior-led-';
-    else if (partTemplate.id.startsWith('neon-')) prefix = 'neon-';
-    else if (partTemplate.id.startsWith('roof-')) prefix = 'roof-';
-    else if (partTemplate.id.startsWith('front-')) prefix = 'front-';
-    else if (partTemplate.id.startsWith('spoiler-')) prefix = 'spoiler-';
-
+function addPartToCanvas(partTemplate, scale = 1, rotation = 0, flipped = false) {
+    const prefix = getPartReplacePrefix(partTemplate.id);
     if (prefix) {
         const existingIndex = placedParts.findIndex(p => p.templateId.startsWith(prefix));
         if (existingIndex !== -1) {
             const refund = Math.round(placedParts[existingIndex].price * 0.5);
             gameState.cash += refund;
-            // Notify via studio cash update
             studioCashVal.innerText = `${formatCash(gameState.cash)}`;
             placedParts.splice(existingIndex, 1);
         }
     }
 
-    const id = `placed-${partIdCounter++}`;
-    
     const newPart = {
-        id: id,
+        id: `placed-${partIdCounter++}`,
         templateId: partTemplate.id,
         name: partTemplate.name,
         price: partTemplate.price,
         effect: partTemplate.effect,
-        svg: partTemplate.svg,
-        x: x,
-        y: y,
-        scale: scale,
-        rotation: rotation,
-        flipped: flipped
+        scale: scale || 1,
+        rotation: rotation || 0,
+        flipped: !!flipped
     };
     
     placedParts.push(newPart);
@@ -3021,10 +3040,21 @@ function addPartToCanvas(partTemplate, x, y, scale, rotation = 0, flipped = fals
 }
 
 function renderPlacedParts() {
-    partsContainer.innerHTML = ''; // Keep empty
-
     // Update 3D studio model
     updateStudio3DModel();
+
+    // Update studio sell button min-3-parts hint proactively
+    const btnLaunchSell = document.getElementById('btn-launch-sell');
+    if (btnLaunchSell) {
+        const t = LANG[currentLang] || LANG.id;
+        if (placedParts.length < 3) {
+            btnLaunchSell.innerHTML = `<i class="fa-solid fa-rocket"></i> ${t.btn_sell_car} (${placedParts.length}/3)`;
+            btnLaunchSell.title = t.min_parts_msg;
+        } else {
+            btnLaunchSell.innerHTML = `<i class="fa-solid fa-rocket"></i> ${t.btn_sell_car}`;
+            btnLaunchSell.title = '';
+        }
+    }
 
     // Render list komponen terpasang di transform-panel
     const listContainer = document.getElementById('installed-parts-list');
@@ -3036,37 +3066,37 @@ function renderPlacedParts() {
                 <i class="fa-solid fa-hand-pointer"></i>
                 <span>Pilih komponen dari tab di kiri untuk memasangnya ke mobil kamu!</span>
             </div>`;
-            if (controlsWrap) controlsWrap.style.display = 'none';
+            if (controlsWrap) controlsWrap.classList.remove('visible');
         } else {
             placedParts.forEach((part, index) => {
                 const item = document.createElement('div');
-                item.className = 'installed-part-item';
-                item.style.cssText = 'padding: 6px 10px; margin-bottom: 4px; background: rgba(255,255,255,0.05); border-radius: 4px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; border: 1px solid transparent;';
-                if (index === selectedPartIndex) {
-                    item.style.borderColor = 'var(--accent)';
-                    item.style.background = 'rgba(0, 255, 204, 0.1)';
-                }
+                item.className = 'installed-part-item' + (index === selectedPartIndex ? ' selected' : '');
+                item.tabIndex = 0;
+                item.setAttribute('role', 'button');
 
-                item.innerHTML = `
-                    <span>${part.name}</span>
-                    <span style="color: var(--accent); font-weight: bold;">${formatCash(part.price)}</span>
-                `;
+                const nameSpan = document.createElement('span');
+                nameSpan.innerText = part.name;
+                const priceSpan = document.createElement('span');
+                priceSpan.className = 'installed-part-price';
+                priceSpan.innerText = formatCash(part.price);
+                item.appendChild(nameSpan);
+                item.appendChild(priceSpan);
 
-                item.addEventListener('click', () => {
-                    selectPart(index);
+                item.addEventListener('click', () => selectPart(index));
+                item.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        selectPart(index);
+                    }
                 });
 
                 listContainer.appendChild(item);
             });
             if (controlsWrap) {
-                controlsWrap.style.display = selectedPartIndex !== null ? 'block' : 'none';
+                controlsWrap.classList.toggle('visible', selectedPartIndex !== null);
             }
         }
     }
-}
-
-function setupPartDragging(element, index) {
-    // Deprecated in 3D anchor positioning
 }
 
 function selectPart(index) {
@@ -3074,15 +3104,7 @@ function selectPart(index) {
     renderPlacedParts();
 }
 
-// Deselect on canvas click
-partsContainer.addEventListener('mousedown', (e) => {
-    if (e.target === partsContainer) {
-        selectPart(null);
-    }
-});
-
 function saveActiveSlotChanges() {
-    // Calculates cumulative investment on components
     let investment = 0;
     placedParts.forEach(p => investment += p.price);
     
@@ -3099,26 +3121,8 @@ function updateStats() {
     const slot = gameState.slots[activeSlotIndex];
     const carModel = CARS_CATALOG.find(c => c.id === slot.car.carId);
     
-    let totalInvest = slot.car.investment;
-    let speed = carModel.stats.speed;
-    let accel = carModel.stats.accel;
-    let eco = carModel.stats.eco;
-    let flex = carModel.stats.flex;
-    let defense = carModel.stats.defense;
-    
-    placedParts.forEach(p => {
-        speed += p.effect.speed;
-        accel += p.effect.accel;
-        eco += p.effect.eco;
-        flex += p.effect.flex;
-        defense += p.effect.defense;
-    });
-    
-    speed = Math.max(40, Math.min(650, speed));
-    accel = Math.max(0.6, Math.min(25.0, accel));
-    eco = Math.max(0, Math.min(100, eco));
-    flex = Math.max(0, Math.min(100, flex));
-    defense = Math.max(0, Math.min(100, defense));
+    const totalInvest = slot.car.investment;
+    const { speed, accel, eco, flex, defense } = computeVehicleStats(carModel, placedParts);
     
     specPrice.innerText = `${formatCash(totalInvest)}`;
     statSpeed.innerText = `${speed} km/h`;
@@ -3153,20 +3157,30 @@ function updateStats() {
     fillFlex.style.width = `${flex}%`;
     fillDefense.style.width = `${defense}%`;
     
-    // Analis product text reviewer
-    const hasSquare = placedParts.some(p => p.templateId === "wheel-square");
-    const hasRocket = placedParts.some(p => p.templateId === "spoiler-rocket");
-    const hasLaser = placedParts.some(p => p.templateId === "front-laser");
+    // Analis product text reviewer (using real catalog part IDs)
+    const hasTankTracks = placedParts.some(p => p.templateId === "wheel-tank");
+    const hasNos = placedParts.some(p => p.templateId === "tabung-nos");
+    const hasBullbar = placedParts.some(p => p.templateId === "front-ram");
     
-    let comment = "Konfigurasi mobil solid dan siap pakai jalan raya.";
-    if (hasSquare) {
-        comment = "Keputusan roda kotak merusak kenyamanan. Sangat tidak praktis untuk mobil komuter.";
-    } else if (hasRocket && speed > 350) {
-        comment = "Pendorong roket dipadukan dengan mesin performa mengubah mobil ini menjadi pesawat darat.";
-    } else if (hasLaser && defense > 75) {
-        comment = "Senjata plasma laser depan membuat mobil ini menjadi kendaraan tempur perkotaan.";
+    let comment = currentLang === 'id'
+        ? "Konfigurasi mobil solid dan siap pakai jalan raya."
+        : "Solid road-ready vehicle configuration.";
+    if (hasTankTracks) {
+        comment = currentLang === 'id'
+            ? "Roda rantai tank baja mengubah mobil ini menjadi kendaraan lapis baja ekstrem."
+            : "Steel tank tracks turn this build into an unstoppable armored crawler.";
+    } else if (hasNos && speed > 350) {
+        comment = currentLang === 'id'
+            ? "Injeksi NOS dipadukan dengan mesin performa mengubah mobil ini menjadi jet darat."
+            : "NOS injection paired with high power turns this build into a land rocket.";
+    } else if (hasBullbar && defense > 75) {
+        comment = currentLang === 'id'
+            ? "Bumper bullbar baja membuat mobil ini sangat tangguh untuk medan berat & tabrakan."
+            : "ARB steel bullbar makes this vehicle exceptionally tough for heavy terrain & impact.";
     } else if (eco > 75 && speed > 220) {
-        comment = "Perpaduan apik antara kecepatan kencang dan emisi hijau nihil.";
+        comment = currentLang === 'id'
+            ? "Perpaduan apik antara kecepatan kencang dan emisi hijau nihil."
+            : "Great blend of high top speed and zero green emissions.";
     }
     
     productReview.innerText = comment;
@@ -3371,26 +3385,8 @@ function triggerLaunchNegotiation() {
     // Check if slot has active car
     if (!slot.occupied) return;
     
-    // Pre-calculate design metrics
-    let speed = carModel.stats.speed;
-    let accel = carModel.stats.accel;
-    let eco = carModel.stats.eco;
-    let flex = carModel.stats.flex;
-    let defense = carModel.stats.defense;
-    
-    slot.car.parts.forEach(p => {
-        speed += p.effect.speed;
-        accel += p.effect.accel;
-        eco += p.effect.eco;
-        flex += p.effect.flex;
-        defense += p.effect.defense;
-    });
-    
-    speed = Math.max(40, Math.min(650, speed));
-    accel = Math.max(0.6, Math.min(25.0, accel));
-    eco = Math.max(0, Math.min(100, eco));
-    flex = Math.max(0, Math.min(100, flex));
-    defense = Math.max(0, Math.min(100, defense));
+    // Pre-calculate design metrics via shared helper
+    const { speed, accel, eco, flex, defense } = computeVehicleStats(carModel, slot.car.parts);
     
     // Determine target prices & market modifiers
     let baseResale = carModel.price; // catalog price
@@ -3424,14 +3420,15 @@ function triggerLaunchNegotiation() {
         currentBuyer = AI_BUYERS[Math.floor(Math.random() * AI_BUYERS.length)];
     }
     
-    // Patient roll (Easy, Medium, Hard)
-    let finalPatience = 3;
-    if (currentBuyer.difficulty === "Easy") finalPatience = 4 + Math.floor(Math.random() * 2); // 4-5
-    else if (currentBuyer.difficulty === "Medium") finalPatience = 3;
-    else if (currentBuyer.difficulty === "Hard") finalPatience = 2;
+    // Patience roll using CONFIG constants + loyalty bonus for repeat clients
+    const prevDeals = (gameState.buyerTrust && gameState.buyerTrust[currentBuyer.id]) || 0;
+    let finalPatience = CONFIG.PATIENCE_MEDIUM;
+    if (currentBuyer.difficulty === "Easy") finalPatience = CONFIG.PATIENCE_EASY;
+    else if (currentBuyer.difficulty === "Hard") finalPatience = CONFIG.PATIENCE_HARD;
+    if (prevDeals >= 2) finalPatience += 1;
     
     // Evaluate Buyer likes & hates to determine starting offer
-    let valuationModifier = 1.0;
+    let valuationModifier = 1.0 + Math.min(0.15, prevDeals * 0.03);
     
     // Evaluate likes
     currentBuyer.likes.forEach(like => {
@@ -3531,10 +3528,21 @@ function printBuyerIntro() {
         starsStr += i < negoSession.patience ? "■" : "□";
     }
     
+    const prevDeals = (gameState.buyerTrust && gameState.buyerTrust[info.id]) || 0;
+    const relStatus = prevDeals >= 3
+        ? `MITRA PRIORITAS (${prevDeals}x transaksi — Bonus tawaran & kesabaran)`
+        : prevDeals >= 1
+            ? `KLIEN LANGGANAN (${prevDeals}x transaksi sebelumnya)`
+            : `KLIEN BARU (Simulasi profil berbasis aturan)`;
+
     logToTerminal(`============================================================`, 'sys');
     logToTerminal(`KLIEN TERHUBUNG: ${info.name}`, 'sys');
+    logToTerminal(`Relasi    : ${relStatus}`, prevDeals > 0 ? 'success' : 'sys');
     logToTerminal(`Kesulitan : ${info.difficulty.toUpperCase()} (Kesabaran: [${starsStr}])`, 'sys');
     logToTerminal(`Deskripsi : ${info.desc}`, 'sys');
+    if (info.storyGoal) {
+        logToTerminal(`Tujuan    : ${info.storyGoal}`, 'sys');
+    }
     logToTerminal(`Suka      : [${info.likes.join(", ")}]`, 'success');
     logToTerminal(`Benci     : [${info.hates.join(", ")}]`, 'error');
     logToTerminal(`============================================================`, 'sys');
@@ -3612,6 +3620,25 @@ function executeAcceptDeal() {
     logToTerminal(`HARGA DEAL SEPAKAT: ${formatCash(negoSession.currentBid)}`, 'success');
     logToTerminal(`Kas Studio (Total): ${formatCash(gameState.cash)}`, 'sys');
     
+    // Track narrative sales progression & buyer relationship trust
+    gameState.totalSales = (gameState.totalSales || 0) + 1;
+    if (!gameState.buyerTrust || typeof gameState.buyerTrust !== 'object') gameState.buyerTrust = {};
+    const buyerId = negoSession.buyer ? negoSession.buyer.id : null;
+    if (buyerId) {
+        gameState.buyerTrust[buyerId] = (gameState.buyerTrust[buyerId] || 0) + 1;
+        const dealsWithBuyer = gameState.buyerTrust[buyerId];
+        if (dealsWithBuyer === 1) {
+            logToTerminal(`[KARIER STUDIO]: ${negoSession.buyer.name} mencatat kontak bengkel Anda untuk pesanan berikutnya.`, 'sys');
+        } else if (dealsWithBuyer === 3) {
+            logToTerminal(`[MILESTONE RELASI]: ${negoSession.buyer.name} resmi menjadi Mitra Prioritas bengkel Anda (+kesabaran & bonus tawaran)!`, 'success');
+        }
+    }
+    if (gameState.totalSales === 1) {
+        logToTerminal(`[BAB 1 — DEBUT BENGKEL]: Transaksi pertama berhasil! Nama bengkel Anda mulai dibicarakan di pasar lokal.`, 'success');
+    } else if (gameState.totalSales === 5) {
+        logToTerminal(`[BAB 2 — REPUTASI NAIK]: 5 unit terjual! Klien korporat & tambang mulai bersaing memperebutkan karya Anda.`, 'success');
+    }
+
     if (negoSession.isSpecialOrder) {
         // Special order success: +1 star, cash reward is already included in bid price
         logToTerminal(`MISI KHUSUS BERHASIL! Anda menyelesaikan pesanan klien tepat waktu!`, 'success');
@@ -3621,8 +3648,8 @@ function executeAcceptDeal() {
         
         // Add 1 star bonus
         if (!gameState.inPlacement && gameState.rank < 6) {
-            gameState.stars = Math.min(10, gameState.stars + 1);
-            if (gameState.stars >= 10) {
+            gameState.stars = Math.min(CONFIG.MAX_STARS, gameState.stars + 1);
+            if (gameState.stars >= CONFIG.MAX_STARS) {
                 rankUp();
             }
         }
@@ -3637,18 +3664,18 @@ function executeAcceptDeal() {
             // Placement mode
             if (gameState.inPlacement) {
                 gameState.placementProgress++;
-                if (gameState.placementProgress >= 7) {
+                if (gameState.placementProgress >= CONFIG.PLACEMENT_STEPS) {
                     // Complete Placement -> Mythic Immortal!
                     gameState.rank = 6;
                     gameState.inPlacement = false;
-                    gameState.stars = 10;
+                    gameState.stars = CONFIG.MAX_STARS;
                     alert("🏆 SELAMAT! Anda telah menyelesaikan Tantangan Penempatan Mythic dan resmi mencapai Rank tertinggi: MYTHIC IMMORTAL!");
                 }
             } else {
                 // Add regular star
                 gameState.stars++;
-                if (gameState.stars >= 10) {
-                    if (gameState.rank === 5) {
+                if (gameState.stars >= CONFIG.MAX_STARS) {
+                    if (gameState.rank === CONFIG.MAX_RANK_INDEX) {
                         // Automotive Legend -> Placement Challenge
                         gameState.inPlacement = true;
                         gameState.placementProgress = 0;
@@ -3673,11 +3700,11 @@ function executeAcceptDeal() {
             }
             
             // Win streak bonus
-            if (gameState.winStreak >= 3 && !gameState.inPlacement && gameState.rank < 6) {
-                gameState.stars = Math.min(10, gameState.stars + 3);
-                logToTerminal(`WIN STREAK ${gameState.winStreak}x! Bonus +3 Bintang Reputasi! 🔥`, 'success');
-                if (gameState.stars >= 10) {
-                    if (gameState.rank === 5) {
+            if (gameState.winStreak >= CONFIG.STREAK_BONUS_AT && !gameState.inPlacement && gameState.rank < 6) {
+                gameState.stars = Math.min(CONFIG.MAX_STARS, gameState.stars + CONFIG.STREAK_STAR_BONUS);
+                logToTerminal(`WIN STREAK ${gameState.winStreak}x! Bonus +${CONFIG.STREAK_STAR_BONUS} Bintang Reputasi! 🔥`, 'success');
+                if (gameState.stars >= CONFIG.MAX_STARS) {
+                    if (gameState.rank === CONFIG.MAX_RANK_INDEX) {
                         gameState.inPlacement = true;
                         gameState.placementProgress = 0;
                     } else {
@@ -3913,12 +3940,12 @@ function openProfileSettingsModal() {
     updateProfileModalMissionUI();
     updateProfileModalAvatarUI();
     
-    modal.classList.remove("hidden");
+    openAccessibleModal(modal, '#setting-input-username', closeProfileSettingsModal);
 }
 
 function closeProfileSettingsModal() {
     const modal = document.getElementById("profile-settings-modal");
-    if (modal) modal.classList.add("hidden");
+    if (modal) closeAccessibleModal(modal);
 }
 
 function updateProfileModalPauseUI() {
@@ -3985,8 +4012,7 @@ function setupProfileModalListeners() {
             if (!accountData) accountData = {};
             accountData.username = val;
             localStorage.setItem("car_lab_account", JSON.stringify(accountData));
-            const avatar = document.getElementById("hud-avatar");
-            if (avatar) avatar.innerText = val.charAt(0).toUpperCase();
+            syncHUDAvatarDisplay();
             alert(currentLang === "id" ? "Username berhasil diperbarui!" : "Username updated successfully!");
         });
     }
@@ -4025,7 +4051,6 @@ function setupProfileModalListeners() {
     if (btnPause) {
         btnPause.addEventListener("click", () => {
             gameState.isPaused = !gameState.isPaused;
-            updatePauseButtonUI();
             updateProfileModalPauseUI();
             saveGameData();
         });
@@ -4054,6 +4079,29 @@ function setupProfileModalListeners() {
 function setupGlobalEventListeners() {
     setupTestDriveEventListeners();
     setupProfileModalListeners();
+
+    // Intro language selector buttons (no inline onclick for strict CSP)
+    const btnLangId = document.getElementById('btn-lang-id');
+    const btnLangEn = document.getElementById('btn-lang-en');
+    if (btnLangId) btnLangId.addEventListener('click', () => selectLanguage('id'));
+    if (btnLangEn) btnLangEn.addEventListener('click', () => selectLanguage('en'));
+
+    // Dismiss onboarding banner
+    const btnDismissOnboard = document.getElementById('btn-dismiss-onboarding');
+    if (btnDismissOnboard) {
+        btnDismissOnboard.addEventListener('click', () => {
+            gameState.onboardingDismissed = true;
+            saveGameData();
+            renderOnboardingChecklist();
+        });
+    }
+
+    // Explicit Save Share Link Export
+    const btnExportSave = document.getElementById('btn-export-save-url');
+    if (btnExportSave) {
+        btnExportSave.addEventListener('click', exportSaveShareLink);
+    }
+
     // Open catalog button in slots & clicking the empty workspace slot dashed area
     document.querySelectorAll('.btn-open-dealer').forEach((btn, index) => {
         btn.addEventListener('click', (e) => {
@@ -4065,19 +4113,28 @@ function setupGlobalEventListeners() {
 
     slotCards.forEach((card, index) => {
         if (!card) return;
-        card.addEventListener('click', (e) => {
+        const openIfEmpty = () => {
             const slot = gameState.slots[index];
             if (!slot || !slot.occupied) {
-                // Clicking anywhere inside dashed empty slot opens dealer catalog
                 activeSlotIndex = index;
                 openDealerCatalog();
+            }
+        };
+        card.addEventListener('click', openIfEmpty);
+        card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                const slot = gameState.slots[index];
+                if (!slot || !slot.occupied) {
+                    e.preventDefault();
+                    openIfEmpty();
+                }
             }
         });
     });
     
     // Close Catalog Modal
     document.getElementById('btn-close-dealer').addEventListener('click', () => {
-        dealerModal.classList.add('hidden');
+        closeAccessibleModal(dealerModal);
     });
     
     // Catalog Filter Search
@@ -4255,26 +4312,44 @@ function setupGlobalEventListeners() {
         });
     }
     
-    // Reset game button
+    // Reset game button: deletes BOTH active account history & game progress permanently
     document.getElementById('btn-reset-game').addEventListener('click', () => {
-        if (confirm("Yakin ingin menghapus seluruh data progres kas, reputasi rank, dan workspace? Tindakan ini tidak bisa dibatalkan!")) {
+        const confirmMsg = currentLang === 'id'
+            ? "Yakin ingin menghapus akun aktif, seluruh progres kas, reputasi rank, dan workspace dari riwayat The Next Car Design? Tindakan ini tidak bisa dibatalkan!"
+            : "Are you sure you want to delete the active account, all cash progress, rank reputation, and workspace data? This cannot be undone!";
+        if (confirm(confirmMsg)) {
             localStorage.removeItem('keep_notes_car_lab_save');
+            localStorage.removeItem('car_lab_account');
+            localStorage.removeItem('car_lab_save_backup');
+            accountData = null;
+            if (window.location.search) {
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
             location.reload();
         }
     });
     
-    // Terminal Command Prompt Action Buttons
+    // Unified Terminal Command Prompt Action Buttons (no prompt(), no empty /rayu error)
+    function prepareTerminalCommand(prefix, helpText) {
+        if (!terminalCliInput) return;
+        terminalCliInput.value = prefix;
+        terminalCliInput.focus();
+        terminalCliInput.setSelectionRange(prefix.length, prefix.length);
+        if (helpText) logToTerminal(helpText, 'sys');
+    }
+
     document.getElementById('btn-term-accept').addEventListener('click', () => {
         processTerminalCommand("/terima");
     });
     document.getElementById('btn-term-counter').addEventListener('click', () => {
-        const val = prompt("Masukkan nilai tawar balik Anda (contoh: 75000):");
-        if (val) {
-            processTerminalCommand(`/tawar ${val}`);
-        }
+        const exampleBid = negoSession && negoSession.currentBid ? Math.round(negoSession.currentBid * 1.2) : 75000;
+        prepareTerminalCommand('/tawar ', `Ketik angka harga setelah /tawar lalu tekan Enter (contoh: /tawar ${exampleBid})`);
     });
     document.getElementById('btn-term-persuade').addEventListener('click', () => {
-        processTerminalCommand("/rayu");
+        const hint = (negoSession && negoSession.buyer && negoSession.buyer.persuadeArg)
+            ? `Ketik alasan setelah /rayu lalu tekan Enter (contoh: /rayu ${negoSession.buyer.persuadeArg})`
+            : `Ketik alasan fitur mobil setelah /rayu lalu tekan Enter (contoh: /rayu mobil ini punya ban monster)`;
+        prepareTerminalCommand('/rayu ', hint);
     });
     document.getElementById('btn-term-skip').addEventListener('click', () => {
         processTerminalCommand("/lewati");
@@ -4297,51 +4372,32 @@ function setupGlobalEventListeners() {
         btnCreateAcc.addEventListener('click', createAccount);
     }
 
-    // Pause game button
-    const btnPauseGame = document.getElementById('btn-pause-game');
-    if (btnPauseGame) {
-        btnPauseGame.addEventListener('click', () => {
-            gameState.isPaused = !gameState.isPaused;
-            updatePauseButtonUI();
-            saveGameData();
-        });
-    }
-
-    // Toggle Language button in HUD
-    const btnToggleLang = document.getElementById('btn-toggle-lang');
-    if (btnToggleLang) {
-        btnToggleLang.addEventListener('click', () => {
-            const nextLang = currentLang === 'id' ? 'en' : 'id';
-            setLanguage(nextLang);
-        });
-    }
-
     // Enter key on account inputs
     ['input-username', 'input-studioname'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('keydown', (e) => { if (e.key === 'Enter') createAccount(); });
     });
 
-    // Rotation buttons
+    // Rotation buttons (using CONFIG.ROT_STEP)
     const rotYLeft = document.getElementById('rot-y-left');
     const rotYRight = document.getElementById('rot-y-right');
     const rotXUp = document.getElementById('rot-x-up');
     const rotXDown = document.getElementById('rot-x-down');
     const rotReset = document.getElementById('rot-reset');
 
-    if (rotYLeft) rotYLeft.addEventListener('click', () => { carRotY = (carRotY - ROT_STEP) % 720; applyCanvasRotation(); });
-    if (rotYRight) rotYRight.addEventListener('click', () => { carRotY = (carRotY + ROT_STEP) % 720; applyCanvasRotation(); });
-    if (rotXUp) rotXUp.addEventListener('click', () => { carRotX = (carRotX - ROT_STEP) % 720; applyCanvasRotation(); });
-    if (rotXDown) rotXDown.addEventListener('click', () => { carRotX = (carRotX + ROT_STEP) % 720; applyCanvasRotation(); });
+    if (rotYLeft) rotYLeft.addEventListener('click', () => { carRotY = (carRotY - CONFIG.ROT_STEP) % 720; applyCanvasRotation(); });
+    if (rotYRight) rotYRight.addEventListener('click', () => { carRotY = (carRotY + CONFIG.ROT_STEP) % 720; applyCanvasRotation(); });
+    if (rotXUp) rotXUp.addEventListener('click', () => { carRotX = (carRotX - CONFIG.ROT_STEP) % 720; applyCanvasRotation(); });
+    if (rotXDown) rotXDown.addEventListener('click', () => { carRotX = (carRotX + CONFIG.ROT_STEP) % 720; applyCanvasRotation(); });
     if (rotReset) rotReset.addEventListener('click', resetCanvasRotation);
 
     const btnToggleInterior = document.getElementById('btn-toggle-interior');
     if (btnToggleInterior) {
         btnToggleInterior.addEventListener('click', () => {
             viewInteriorActive = !viewInteriorActive;
+            btnToggleInterior.classList.toggle('active', viewInteriorActive);
             if (viewInteriorActive) {
                 btnToggleInterior.innerHTML = `<i class="fa-solid fa-couch"></i> Interior: ON`;
-                btnToggleInterior.style.background = "rgba(0, 255, 204, 0.35)";
                 if (studio3D.controls && studio3D.camera) {
                     studio3D.camera.position.set(0, 1.8, 3.5);
                     studio3D.controls.target.set(0, 0.8, 0);
@@ -4349,7 +4405,6 @@ function setupGlobalEventListeners() {
                 }
             } else {
                 btnToggleInterior.innerHTML = `<i class="fa-solid fa-couch"></i> Interior: OFF`;
-                btnToggleInterior.style.background = "rgba(0, 255, 204, 0.15)";
                 if (studio3D.controls && studio3D.camera) {
                     studio3D.camera.position.set(5.5, 2.5, 7.0);
                     studio3D.controls.target.set(0, 0.4, 0);
@@ -4368,8 +4423,6 @@ function setupGlobalEventListeners() {
         let dragStartRotX = 0, dragStartRotY = 0;
 
         rotWrapper.addEventListener('mousedown', (e) => {
-            // Only start drag if not clicking on a placed part
-            if (e.target.closest('.placed-part')) return;
             isDragging = true;
             dragStartX = e.clientX;
             dragStartY = e.clientY;
@@ -4384,7 +4437,6 @@ function setupGlobalEventListeners() {
             const dy = e.clientY - dragStartY;
             carRotY = dragStartRotY + dx * 0.5;
             carRotX = dragStartRotX - dy * 0.5;
-            // Clamp within 720 degrees
             carRotY = Math.max(-720, Math.min(720, carRotY));
             carRotX = Math.max(-720, Math.min(720, carRotX));
             applyCanvasRotation();
@@ -4398,14 +4450,20 @@ function setupGlobalEventListeners() {
         rotWrapper.style.cursor = 'grab';
     }
 
-    // Terminal keyboard shortcuts
+    // Terminal keyboard shortcuts (consistent with quick action buttons)
     document.addEventListener('keydown', (e) => {
         const termScreen = document.getElementById('terminal-negotiation-screen');
         if (!termScreen || !termScreen.classList.contains('active')) return;
         const input = document.getElementById('terminal-cli-input');
         if (e.key === 'Escape') { e.preventDefault(); processTerminalCommand('/lewati'); }
-        else if ((e.key === 'r' || e.key === 'R') && document.activeElement !== input) { e.preventDefault(); processTerminalCommand('/rayu'); }
-        else if ((e.key === 't' || e.key === 'T') && document.activeElement !== input) { e.preventDefault(); if (input) { input.value = '/tawar '; input.focus(); } }
+        else if ((e.key === 'r' || e.key === 'R') && document.activeElement !== input) {
+            e.preventDefault();
+            prepareTerminalCommand('/rayu ', 'Ketik alasan fitur mobil setelah /rayu lalu tekan Enter.');
+        }
+        else if ((e.key === 't' || e.key === 'T') && document.activeElement !== input) {
+            e.preventDefault();
+            prepareTerminalCommand('/tawar ', 'Ketik angka penawaran setelah /tawar lalu tekan Enter.');
+        }
     });
 
     // AI Advisor
@@ -4582,7 +4640,7 @@ function renderAdvisorResult(recs) {
                 <span>${part.name}</span>
                 <span class="advisor-match-badge advisor-match-${lvl}">${lbl}</span>
             </div>
-            <div class="advisor-rec-price">💰 {formatCash(part.price)}</div>
+            <div class="advisor-rec-price">💰 ${formatCash(part.price)}</div>
             <div class="advisor-rec-desc">${part.desc}</div>
             <div class="advisor-pro-con">
                 <div class="advisor-pro">✅ ${pc.pro}</div>
@@ -5207,7 +5265,7 @@ function syncHUDAvatarDisplay() {
     const avatar = getPlayerAvatarData();
     hudAvatar.innerHTML = "";
     
-    if (avatar.mode === "upload" && avatar.dataUrl) {
+    if (avatar.mode === "upload" && isValidAvatarDataUrl(avatar.dataUrl)) {
         const img = document.createElement("img");
         img.src = avatar.dataUrl;
         img.alt = "Avatar";
@@ -5307,7 +5365,7 @@ function setAvatarMode(mode) {
         if (sec3d) sec3d.classList.add("hidden");
         if (imgUpload) {
             imgUpload.classList.remove("hidden");
-            if (avatarWorkingState.dataUrl) {
+            if (isValidAvatarDataUrl(avatarWorkingState.dataUrl)) {
                 imgUpload.src = avatarWorkingState.dataUrl;
             } else {
                 imgUpload.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='150' viewBox='0 0 150 150'><rect width='150' height='150' fill='%231a202c'/><text x='50%' y='50%' fill='%23888888' font-size='14' text-anchor='middle' dominant-baseline='middle'>Belum Ada Foto</text></svg>";
@@ -5410,8 +5468,9 @@ function setupAvatarEventListeners() {
 }
 
 function handleAvatarFileUpload(file) {
-    if (!file.type.startsWith("image/")) {
-        alert(currentLang === "id" ? "Silakan unggah file gambar yang valid (JPG, PNG, WebP)!" : "Please upload a valid image file!");
+    const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+    if (!file || !allowedTypes.includes(file.type)) {
+        alert(currentLang === "id" ? "Format tidak didukung! Unggah file JPG, PNG, atau WebP saja." : "Unsupported format! Please upload JPG, PNG, or WebP only.");
         return;
     }
     if (file.size > 5 * 1024 * 1024) {
@@ -5420,6 +5479,10 @@ function handleAvatarFileUpload(file) {
     }
     const reader = new FileReader();
     reader.onload = function(evt) {
+        if (!isValidAvatarDataUrl(evt.target.result)) {
+            alert(currentLang === "id" ? "File gambar tidak valid!" : "Invalid image file!");
+            return;
+        }
         avatarWorkingState.dataUrl = evt.target.result;
         avatarWorkingState.mode = "upload";
         setAvatarMode("upload");
@@ -5472,32 +5535,14 @@ let testDriveState = {
 
 function calculateCurrentCarStats() {
     if (activeSlotIndex === null || !gameState.slots[activeSlotIndex] || !gameState.slots[activeSlotIndex].occupied) {
-        return { speed: 200, accel: 6.0, eco: 50, flex: 20, defense: 50 };
+        return computeVehicleStats(null, []);
     }
     const slot = gameState.slots[activeSlotIndex];
     const carModel = CARS_CATALOG.find(c => c.id === slot.car.carId);
-    let speed = carModel.stats.speed;
-    let accel = carModel.stats.accel;
-    let eco = carModel.stats.eco;
-    let flex = carModel.stats.flex;
-    let defense = carModel.stats.defense;
-
-    placedParts.forEach(p => {
-        speed += p.effect.speed;
-        accel += p.effect.accel;
-        eco += p.effect.eco;
-        flex += p.effect.flex;
-        defense += p.effect.defense;
-    });
-
-    return {
-        speed: Math.max(40, Math.min(650, speed)),
-        accel: Math.max(0.6, Math.min(25.0, accel)),
-        eco: Math.max(0, Math.min(100, eco)),
-        flex: Math.max(0, Math.min(100, flex)),
-        defense: Math.max(0, Math.min(100, defense))
-    };
+    return computeVehicleStats(carModel, placedParts);
 }
+
+let testDriveResizeBound = false;
 
 function initTestDriveScene() {
     const container = document.getElementById('testdrive-3d-stage');
@@ -5615,16 +5660,18 @@ function initTestDriveScene() {
     testDrive3D.roadGroup = roadGroup;
     testDrive3D.barrierMesh = barrierGroup;
 
-    // Window resize handler
-    window.addEventListener('resize', onTestDriveResize);
-
-    function onTestDriveResize() {
-        if (!testDriveState.active || !testDrive3D.renderer || !testDrive3D.camera) return;
-        const newW = container.clientWidth || 800;
-        const newH = container.clientHeight || 380;
-        testDrive3D.camera.aspect = newW / newH;
-        testDrive3D.camera.updateProjectionMatrix();
-        testDrive3D.renderer.setSize(newW, newH);
+    // Window resize handler (guarded against duplicate registration)
+    if (!testDriveResizeBound) {
+        testDriveResizeBound = true;
+        window.addEventListener('resize', () => {
+            const c = document.getElementById('testdrive-3d-stage');
+            if (!c || !testDriveState.active || !testDrive3D.renderer || !testDrive3D.camera) return;
+            const newW = c.clientWidth || 800;
+            const newH = c.clientHeight || 380;
+            testDrive3D.camera.aspect = newW / newH;
+            testDrive3D.camera.updateProjectionMatrix();
+            testDrive3D.renderer.setSize(newW, newH);
+        });
     }
 }
 
@@ -5679,7 +5726,7 @@ function openTestDriveModal() {
     // Reset records & inputs
     resetTestDriveRun();
 
-    modal.classList.remove('hidden');
+    openAccessibleModal(modal, '#btn-testdrive-autopilot', closeTestDriveModal);
     testDriveState.active = true;
 
     // Initialize 3D scene & car
@@ -5695,7 +5742,7 @@ function closeTestDriveModal() {
     cancelAnimationFrame(testDrive3D.animationId);
 
     const modal = document.getElementById('testdrive-modal');
-    if (modal) modal.classList.add('hidden');
+    if (modal) closeAccessibleModal(modal);
 
     // Clean up temporary crash deformations and restore studio 3D model
     updateStudio3DModel();

@@ -1,6 +1,6 @@
 # 🚗 CAR LAB STUDIO: The Next Car Design
 
-**CAR LAB STUDIO: The Next Car Design** adalah game simulasi bisnis otomotif retro-futuristik berbasis web di mana Anda berperan sebagai perancang mobil profesional sekaligus pemilik studio modifikasi. Rancang berbagai jenis kendaraan 3D, pasang komponen realistik, kembangkan karakter & gaya pribadi Anda, dan lakukan negosiasi harga menggunakan perintah Command Prompt (CMD) retro untuk menjual mahakarya Anda kepada 7 karakter AI Buyer yang unik.
+**CAR LAB STUDIO: The Next Car Design** adalah game simulasi bisnis otomotif retro-futuristik berbasis web di mana Anda berperan sebagai perancang mobil profesional sekaligus pemilik studio modifikasi. Rancang berbagai jenis kendaraan 3D, pasang komponen realistik, kembangkan karakter & gaya pribadi Anda, dan lakukan negosiasi harga menggunakan perintah Command Prompt (CMD) retro untuk menjual mahakarya Anda kepada 7 karakter klien simulasi berbasis aturan (*rule-based buyers*) yang unik.
 
 *   **URL Permainan**: [https://kansat946.github.io/The-Next-Car-Design/](https://kansat946.github.io/The-Next-Car-Design/)
 *   **Repository GitHub**: [https://github.com/kansat946/The-Next-Car-Design](https://github.com/kansat946/The-Next-Car-Design)
@@ -67,9 +67,14 @@ Di Studio Editor maupun Preview Modal Katalog, performa kendaraan kini menampilk
 *   **Foto Mobil Asli di Hub**: Slot mobil pada dashboard menampilkan foto mobil asli sesuai model yang dibeli dari katalog dealer.
 *   **128 Sasis Mobil**: Katalog dealer mencakup **128 model sasis mobil** dalam **32 kategori** (24 kategori tipe bodi + 8 merek terpilih: Mercedes, BMW, Subaru, Toyota, Honda, Lamborghini, Ferrari, Porsche), masing-masing dengan 4 varian (*Cheapest, Best Seller, Most Expensive, Classic*).
 
-### 8. 🤖 AI Car Advisor & 7 AI Buyer Unik
-*   **AI Car Advisor**: Memberikan saran komponen cerdas beserta pro/kontra dan sorotan neon pada part yang direkomendasikan di studio.
-*   **7 AI Buyer**: *🤠 Bos Tambang, 👔 Eksekutif Korporat, 🎮 Sultan Millennial, 👴 Kolektor Tua, 🤡 Sirkus Manager, 👩 Ibu Komplek,* dan *🏁 Pembalap Liar*—masing-masing dengan selera, pantangan, tingkat kesabaran, dan dialog khas.
+### 8. 🤖 Car Advisor & 7 Karakter Klien Simulasi (Rule-Based Buyers)
+*   **Car Advisor (Berbasis Aturan Kata Kunci)**: Memberikan saran komponen beserta pro/kontra dan sorotan neon pada part yang direkomendasikan di studio.
+*   **7 Karakter Klien Simulasi**: *🤠 Bos Tambang, 👔 Eksekutif Korporat, 🎮 Sultan Millennial, 👴 Kolektor Tua, 🤡 Sirkus Manager, 👩 Ibu Komplek,* dan *🏁 Pembalap Liar*—masing-masing digerakkan oleh sistem aturan preferensi, pantangan, tujuan karier/motivasi, tingkat kesabaran, dan relasi pelanggan berulang (*Mitra Prioritas* pada transaksi ke-3+).
+
+### 9. 🔒 Keamanan Save, Aksesibilitas & Panduan Pemula
+*   **Autosave Privat di `localStorage`**: Progres tersimpan lokal tanpa menaruh data ke URL otomatis. Fitur **Ekspor Tautan Save** tersedia secara eksplisit dengan peringatan privasi, dan impor `?save=` selalu memvalidasi skema serta meminta konfirmasi sebelum menimpa data lokal.
+*   **Hapus Akun & Reset Penuh**: Tombol reset menghapus seluruh progres dan data akun aktif (`car_lab_account` + `keep_notes_car_lab_save`) dari riwayat pengguna aktif.
+*   **Aksesibilitas & Keamanan Aset**: Dukungan dialog modal (`role="dialog"`, Escape, focus trap), `:focus-visible`, `prefers-reduced-motion`, validasi ketat unggahan avatar (JPG/PNG/WebP), Subresource Integrity (SRI), dan Content Security Policy (CSP).
 
 ---
 
