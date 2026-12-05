@@ -3058,7 +3058,12 @@ function buildStudioPartCard(part, options = {}) {
     card.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            startLivePartPreview(part);
+            e.stopPropagation();
+            if (e.key === 'Enter' && pendingPurchasePart && pendingPurchasePart.id === part.id) {
+                confirmLivePartPreview();
+            } else {
+                startLivePartPreview(part);
+            }
         }
     });
     attachPartTooltip(card, part);
@@ -3236,18 +3241,31 @@ function startLivePartPreview(part) {
         deltasEl.innerHTML = chips.length > 0 ? chips.join('') : `<span>${part.desc}</span>`;
     }
     if (btnCancel) {
-        btnCancel.innerHTML = `<i class="fa-solid fa-xmark"></i> ${currentLang === 'id' ? 'Batal Preview' : 'Cancel Preview'}`;
+        btnCancel.innerHTML = `<i class="fa-solid fa-xmark"></i> ${currentLang === 'id' ? 'Batal Preview [Esc]' : 'Cancel Preview [Esc]'}`;
     }
     if (btnConfirm) {
         if (ownedCount > 0) {
-            btnConfirm.innerHTML = `<i class="fa-solid fa-box-open"></i> ${currentLang === 'id' ? 'Pasang dari Gudang (Gratis)' : 'Install from Warehouse (Free)'}`;
+            btnConfirm.innerHTML = `<i class="fa-solid fa-box-open"></i> ${currentLang === 'id' ? 'Pasang dari Gudang (Gratis) [Enter]' : 'Install from Warehouse (Free) [Enter]'}`;
         } else {
-            btnConfirm.innerHTML = `<i class="fa-solid fa-cart-shopping"></i> ${currentLang === 'id' ? 'Beli & Pasang' : 'Buy & Install'} (${formatCash(part.price)})`;
+            btnConfirm.innerHTML = `<i class="fa-solid fa-cart-shopping"></i> ${currentLang === 'id' ? 'Beli & Pasang' : 'Buy & Install'} (${formatCash(part.price)}) [Enter]`;
         }
     }
     if (bar) bar.classList.remove('hidden');
 
     renderPartsDrawer(activeStudioTab);
+}
+
+function confirmLivePartPreview() {
+    if (!pendingPurchasePart) return false;
+    const partToBuy = pendingPurchasePart;
+    const fromInventory = getPartInventoryCount(partToBuy.id) > 0;
+    if (!fromInventory && gameState.cash < partToBuy.price) {
+        alert(currentLang === 'id' ? "Modal kas tidak mencukupi untuk membeli komponen ini!" : "Insufficient funds to purchase this component!");
+        return false;
+    }
+    cancelLivePartPreview(true);
+    buyAndInstallPart(partToBuy);
+    return true;
 }
 
 function openPartPurchasePreview(part) {
@@ -4874,25 +4892,38 @@ function setupGlobalEventListeners() {
         });
     }
 
-    // Live Non-blocking Part Preview Bar & fallback modal listeners
+    // Live Non-blocking Part Preview Bar & keyboard shortcuts (Enter = buy, Esc = cancel)
     const btnCancelLivePreview = document.getElementById('btn-cancel-live-preview');
     if (btnCancelLivePreview) {
         btnCancelLivePreview.addEventListener('click', () => cancelLivePartPreview(true));
     }
     const btnConfirmLivePreview = document.getElementById('btn-confirm-live-preview');
     if (btnConfirmLivePreview) {
-        btnConfirmLivePreview.addEventListener('click', () => {
-            if (!pendingPurchasePart) return;
-            const partToBuy = pendingPurchasePart;
-            const fromInventory = getPartInventoryCount(partToBuy.id) > 0;
-            if (!fromInventory && gameState.cash < partToBuy.price) {
-                alert(currentLang === 'id' ? "Modal kas tidak mencukupi untuk membeli komponen ini!" : "Insufficient funds to purchase this component!");
-                return;
-            }
-            cancelLivePartPreview(true);
-            buyAndInstallPart(partToBuy);
-        });
+        btnConfirmLivePreview.addEventListener('click', confirmLivePartPreview);
     }
+
+    document.addEventListener('keydown', (e) => {
+        if (modalStack.length > 0 || !pendingPurchasePart) return;
+        const studioScreen = document.getElementById('studio-screen');
+        const previewBar = document.getElementById('live-part-preview-bar');
+        if (!studioScreen || !studioScreen.classList.contains('active')) return;
+        if (!previewBar || previewBar.classList.contains('hidden')) return;
+
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            cancelLivePartPreview(true);
+            return;
+        }
+
+        if (e.key === 'Enter' && !e.repeat) {
+            const activeEl = document.activeElement;
+            const tag = activeEl ? activeEl.tagName : '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (activeEl && activeEl.isContentEditable)) return;
+            if (activeEl && activeEl.id === 'btn-cancel-live-preview') return;
+            e.preventDefault();
+            confirmLivePartPreview();
+        }
+    });
 
     const btnClosePartPreview = document.getElementById('btn-close-part-preview');
     if (btnClosePartPreview) {
