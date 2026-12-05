@@ -160,6 +160,7 @@ body {
     position: absolute;
     top: 0; left: 0;
     width: 100%; height: 100%;
+    overflow: hidden;
     display: none;
     opacity: 0;
     transition: opacity 0.4s ease;
@@ -386,8 +387,13 @@ body {
     padding: 32px;
     height: calc(100vh - 120px);
     overflow-y: auto;
+    overflow-x: hidden;
     position: relative;
     z-index: 1;
+}
+
+.workspace-area, .side-panel-area {
+    min-width: 0;
 }
 
 .section-title {
@@ -1053,7 +1059,7 @@ body {
 
 .studio-workspace {
     display: grid;
-    grid-template-columns: 300px 1fr 340px;
+    grid-template-columns: 280px minmax(0, 1fr) 310px;
     height: calc(100vh - 65px);
     overflow: hidden;
 }
@@ -1180,22 +1186,24 @@ body {
 /* Center Stage Canvas */
 .canvas-container {
     background: linear-gradient(180deg, var(--bg-main) 0%, var(--bg-darker) 100%);
-    padding: 16px 24px;
+    padding: 10px 16px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 8px;
+    gap: 6px;
+    min-width: 0;
     position: relative;
-    overflow: visible;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .canvas-alert {
     background: rgba(41, 121, 255, 0.1);
     border: 1px solid rgba(41, 121, 255, 0.2);
     color: #64b5f6;
-    padding: 8px 16px;
+    padding: 6px 12px;
     border-radius: 8px;
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1203,6 +1211,7 @@ body {
 
 .canvas-stage-wrapper {
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -1210,10 +1219,18 @@ body {
     position: relative;
 }
 
+#canvas-rotation-wrapper {
+    width: 100%;
+    max-width: 560px;
+    display: flex;
+    justify-content: center;
+}
+
 #car-canvas-stage {
     position: relative;
-    width: 600px;
-    height: 300px;
+    width: 100%;
+    max-width: 560px;
+    height: clamp(195px, 32vh, 275px);
     background: rgba(2, 3, 5, 0.4);
     border: 1px solid rgba(255, 255, 255, 0.03);
     border-radius: 12px;
@@ -1228,10 +1245,10 @@ body {
 
 /* Floor shadow below car */
 .car-shadow {
-    width: 480px;
+    width: min(85%, 460px);
     height: 15px;
     background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.6) 0%, transparent 70%);
-    margin-top: 10px;
+    margin-top: 8px;
     pointer-events: none;
 }
 
@@ -1240,16 +1257,19 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
     background: rgba(13, 15, 20, 0.6);
     border: 1px solid var(--border-color);
-    padding: 14px 24px;
+    padding: 10px 14px;
     border-radius: 12px;
 }
 
 .control-group {
     display: flex;
     align-items: center;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
 }
 
 .control-label {
@@ -1702,6 +1722,17 @@ body {
    RESPONSIVE LAYOUT ADJUSTMENTS (Desktop, Laptop, Tablet, Mobile)
    ==================================================== */
 
+/* Compact Laptop & Medium Screens (<= 1366px) */
+@media (max-width: 1366px) {
+    .studio-workspace {
+        grid-template-columns: 265px minmax(0, 1fr) 295px;
+    }
+    .sidebar-right {
+        padding: 16px;
+        gap: 14px;
+    }
+}
+
 /* Laptops & Medium Screens (<= 1200px) */
 @media (max-width: 1200px) {
     .dashboard-main {
@@ -1713,7 +1744,7 @@ body {
         gap: 16px;
     }
     .studio-workspace {
-        grid-template-columns: 260px 1fr 280px;
+        grid-template-columns: 255px minmax(0, 1fr) 275px;
     }
 }
 
@@ -1813,6 +1844,16 @@ body {
         width: 100%;
         justify-content: space-between;
     }
+    .dashboard-main {
+        padding: 14px;
+        gap: 16px;
+    }
+    .side-panel-area {
+        grid-template-columns: 1fr;
+    }
+    .advisor-input-row {
+        flex-direction: column;
+    }
     .dashboard-header {
         flex-direction: column;
         align-items: flex-start;
@@ -1829,6 +1870,8 @@ body {
     }
     .studio-header .actions {
         justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
     }
     .canvas-container {
         padding: 8px;

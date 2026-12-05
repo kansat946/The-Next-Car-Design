@@ -497,6 +497,13 @@ function setLanguage(lang) {
     applyAllTranslations();
     updateHUD();
     renderDashboardSlots();
+    const studioScreen = document.getElementById('studio-screen');
+    if (studioScreen && studioScreen.classList.contains('active') && activeSlotIndex !== null) {
+        renderPlacedParts();
+        renderPartsDrawer(activeStudioTab);
+        if (pendingPurchasePart) startLivePartPreview(pendingPurchasePart);
+        updateStats();
+    }
     if (typeof updateProfileModalLangUI === 'function') updateProfileModalLangUI();
     if (typeof updateProfileModalPauseUI === 'function') updateProfileModalPauseUI();
 }
@@ -695,7 +702,7 @@ let studio3D = {
     smokeSystem: null,
     smokeParticles: [],
     animationId: null,
-    clock: new THREE.Clock()
+    clock: null
 };
 
 let showroom3D = {
@@ -708,7 +715,7 @@ let showroom3D = {
     smokeSystem: null,
     smokeParticles: [],
     animationId: null,
-    clock: new THREE.Clock()
+    clock: null
 };
 
 // Gradient Presets Map
@@ -1409,6 +1416,9 @@ function create3DCarGroup(chassisType, colorHex, parts, wheelsArrayRef, smokePar
 
 // Shared Three.js Stage Builder & Smoke Updater
 function createThreeStageContext(targetState, container, options) {
+    if (typeof THREE === 'undefined') return null;
+    if (!targetState.clock) targetState.clock = new THREE.Clock();
+
     if (targetState.renderer) {
         cancelAnimationFrame(targetState.animationId);
         if (targetState.renderer.domElement && targetState.renderer.domElement.parentNode === container) {
@@ -1485,7 +1495,7 @@ function init3DStudio() {
     const container = document.getElementById('car-canvas-stage');
     if (!container) return;
 
-    const { scene, camera, renderer, controls } = createThreeStageContext(studio3D, container, {
+    const stageCtx = createThreeStageContext(studio3D, container, {
         bgColor: 0x06080d,
         fogDensity: 0.06,
         fallbackW: 600,
@@ -1497,6 +1507,8 @@ function init3DStudio() {
         minDistance: 3.2,
         maxDistance: 12
     });
+    if (!stageCtx) return;
+    const { scene, camera, renderer, controls } = stageCtx;
 
     if (!studioResizeBound) {
         studioResizeBound = true;
@@ -1592,6 +1604,7 @@ function dispose3DObject(obj) {
 
 function updateStudio3DModel() {
     if (!studio3D.scene) init3DStudio();
+    if (!studio3D.scene || typeof THREE === 'undefined') return;
     
     if (studio3D.carGroup) {
         dispose3DObject(studio3D.carGroup);
@@ -1625,7 +1638,7 @@ function initShowroom3D() {
     if (!container) return;
     viewInteriorActive = false;
 
-    const { scene, camera, renderer, controls } = createThreeStageContext(showroom3D, container, {
+    const stageCtx = createThreeStageContext(showroom3D, container, {
         bgColor: 0x020306,
         fogDensity: 0.05,
         fallbackW: 500,
@@ -1639,6 +1652,8 @@ function initShowroom3D() {
         autoRotate: true,
         autoRotateSpeed: 3.5
     });
+    if (!stageCtx) return;
+    const { scene, camera, renderer, controls } = stageCtx;
 
     const ambient = new THREE.AmbientLight(0xffffff, 0.5);
     scene.add(ambient);
@@ -1673,6 +1688,7 @@ function initShowroom3D() {
 
 function updateShowroom3DModel(chassis, color, parts) {
     if (!showroom3D.scene) initShowroom3D();
+    if (!showroom3D.scene || typeof THREE === 'undefined') return;
     
     if (showroom3D.carGroup) {
         dispose3DObject(showroom3D.carGroup);
@@ -5086,6 +5102,7 @@ function calculateBuyerAffinity(buyerId, playerStyle) {
 }
 
 function initAvatar3D() {
+    if (typeof THREE === 'undefined') return;
     const container = document.getElementById("avatar-3d-stage");
     if (!container) return;
     if (avatar3D.renderer) {
@@ -5737,7 +5754,7 @@ let testDrive3D = {
     carGroup: null,
     wheels: [],
     animationId: null,
-    clock: new THREE.Clock(),
+    clock: null,
     roadGroup: null,
     barrierMesh: null,
     particles: []
@@ -5965,6 +5982,8 @@ function openTestDriveModal() {
     testDriveState.active = true;
 
     // Initialize 3D scene & car
+    if (typeof THREE === 'undefined') return;
+    if (!testDrive3D.clock) testDrive3D.clock = new THREE.Clock();
     initTestDriveScene();
     spawnTestDriveCar();
 
