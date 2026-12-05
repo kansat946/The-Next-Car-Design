@@ -187,6 +187,7 @@ let gameState = {
     inPlacement: false,
     placementProgress: 0, // 0 to 7. If hits 7, becomes Mythic Immortal.
     placementStreak: [], // array of booleans/strings
+    placementBuyers: [], // array of distinct buyer IDs completed in active placement run
     // Special Order
     activeOrder: null, // order object or null
     orderTimerId: null,
@@ -343,12 +344,12 @@ const LANG = {
         custom_grad_label: 'Gradasi Custom:',
         btn_apply_grad: 'Pakai',
         editor_actions: 'Aksi Editor:',
-        btn_clear_canvas: 'Lepas Semua ke Inventory',
-        confirm_clear: 'Lepas semua komponen terpasang dan simpan ke Inventory Anda?',
+        btn_clear_canvas: 'Lepas Semua ke Gudang',
+        confirm_clear: 'Lepas semua komponen terpasang dan simpan ke Gudang Anda?',
         spec_price_lbl: 'INVESTASI DESAIN',
         analyst_title: 'ANALIS DESAIN:',
         installed_parts_title: 'KOMPONEN TERPASANG:',
-        btn_store_part: 'Simpan ke Inventory',
+        btn_store_part: 'Simpan ke Gudang',
         btn_del_part: 'Jual 50%',
         preview_modal_title: 'Konfirmasi Pembelian Mobil',
         preview_modal_buy: 'Beli Sasis Sekarang',
@@ -359,7 +360,7 @@ const LANG = {
         part_preview_modal_buy: 'Beli Komponen Sekarang',
         part_preview_price_sub: 'Harga Komponen:',
         tab_ai: 'AI Auto',
-        tab_inventory: 'Inventory',
+        tab_inventory: 'Gudang',
         tab_wheels: 'Roda',
         tab_spoilers: 'Spoiler',
         tab_engines: 'Mesin',
@@ -439,12 +440,12 @@ const LANG = {
         custom_grad_label: 'Custom Gradient:',
         btn_apply_grad: 'Apply',
         editor_actions: 'Editor Actions:',
-        btn_clear_canvas: 'Move All to Inventory',
-        confirm_clear: 'Move all installed components into your Parts Inventory?',
+        btn_clear_canvas: 'Move All to Warehouse',
+        confirm_clear: 'Move all installed components into your Warehouse?',
         spec_price_lbl: 'DESIGN INVESTMENT',
         analyst_title: 'DESIGN ANALYSIS:',
         installed_parts_title: 'INSTALLED COMPONENTS:',
-        btn_store_part: 'Store in Inventory',
+        btn_store_part: 'Store in Warehouse',
         btn_del_part: 'Sell 50%',
         preview_modal_title: 'Confirm Car Chassis Purchase',
         preview_modal_buy: 'Buy Chassis Now',
@@ -455,7 +456,7 @@ const LANG = {
         part_preview_modal_buy: 'Buy Component Now',
         part_preview_price_sub: 'Component Price:',
         tab_ai: 'AI Auto',
-        tab_inventory: 'Inventory',
+        tab_inventory: 'Warehouse',
         tab_wheels: 'Wheels',
         tab_spoilers: 'Spoilers',
         tab_engines: 'Engines',
@@ -627,6 +628,9 @@ function applyAllTranslations() {
     if (dealerModal && !dealerModal.classList.contains('hidden')) {
         renderCategoryTabs();
     }
+    if (typeof specialOrderCard !== 'undefined' && specialOrderCard && gameState.activeOrder) {
+        renderSpecialOrder();
+    }
 }
 
 function selectLanguage(lang) {
@@ -681,6 +685,8 @@ function startGame() {
         loadGameData();
         updateHUD();
         renderDashboardSlots();
+        renderSpecialOrder();
+        dispatchMythicPlacementMissionIfReady();
         startMarketEventsTicker();
         startSpecialOrderTriggers();
         // Initial parts drawer
@@ -2146,6 +2152,13 @@ function loadGameData() {
             if (gameState.inPlacement === undefined) gameState.inPlacement = false;
             if (gameState.placementProgress === undefined) gameState.placementProgress = 0;
             if (!gameState.placementStreak) gameState.placementStreak = [];
+            if (!Array.isArray(gameState.placementBuyers)) gameState.placementBuyers = [];
+            if (gameState.inPlacement && gameState.placementProgress > 0 && gameState.placementBuyers.length === 0 && typeof AI_BUYERS !== 'undefined') {
+                gameState.placementBuyers = AI_BUYERS.slice(0, Math.min(gameState.placementProgress, AI_BUYERS.length)).map(b => b.id);
+            }
+            if (gameState.inPlacement) {
+                gameState.placementProgress = gameState.placementBuyers.length;
+            }
         } catch (err) {
             console.error("Gagal load save game, mereset data...", err);
         }
@@ -2436,19 +2449,81 @@ function showSpecialOrderNotification() {
     }, CONFIG.BANNER_HIDE_DELAY + 700);
 }
 
+function pickChassisForPlacementBuyer(buyer) {
+    const allowedTypes = ["sedan", "suv", "hatchback", "pickup", "sports"];
+    const liked = allowedTypes.filter(t => buyer.likes && buyer.likes.includes(t));
+    if (liked.length > 0) return liked[Math.floor(Math.random() * liked.length)];
+    const safe = allowedTypes.filter(t => !buyer.hates || !buyer.hates.includes(t));
+    const pool = safe.length > 0 ? safe : allowedTypes;
+    return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function enterMythicPlacementPhase() {
+    gameState.inPlacement = true;
+    gameState.placementProgress = 0;
+    gameState.placementBuyers = [];
+    if (gameState.activeOrder && !gameState.activeOrder.isPlacementMission) {
+        if (gameState.orderTimerId) clearInterval(gameState.orderTimerId);
+        gameState.activeOrder = null;
+    }
+    alert(currentLang === 'id'
+        ? "🔥 ANDA MEMASUKI FASE MYTHIC PLACEMENT! Selesaikan misi khusus MYTHIC PLACEMENT untuk 7 buyer berbeda secara berturut-turut guna meraih gelar MYTHIC IMMORTAL!"
+        : "🔥 YOU ENTERED MYTHIC PLACEMENT! Complete MYTHIC PLACEMENT special missions for 7 different buyers in a row to claim MYTHIC IMMORTAL!");
+    dispatchMythicPlacementMissionIfReady();
+}
+
+function dispatchMythicPlacementMissionIfReady() {
+    if (!gameState.inPlacement || gameState.rank >= 6) return false;
+    // Mythic Placement ignores 'none' mission setting, but only dispatches when NOT paused
+    if (gameState.isPaused) return false;
+    if (gameState.activeOrder && gameState.activeOrder.isPlacementMission) return false;
+
+    if (!Array.isArray(gameState.placementBuyers)) gameState.placementBuyers = [];
+    const remainingBuyers = AI_BUYERS.filter(b => !gameState.placementBuyers.includes(b.id));
+    if (remainingBuyers.length === 0) return false;
+
+    const targetBuyer = remainingBuyers[0];
+    const selectedType = pickChassisForPlacementBuyer(targetBuyer);
+    const reqStat = targetBuyer.preferredStat || "speed";
+    const targetStatVal = 50 + (gameState.rank * 8);
+    const rewardCash = 30000 + (gameState.rank * 10000);
+
+    if (gameState.orderTimerId) clearInterval(gameState.orderTimerId);
+    gameState.activeOrder = {
+        buyerId: targetBuyer.id,
+        buyerName: targetBuyer.name,
+        type: selectedType,
+        stat: reqStat,
+        targetVal: targetStatVal,
+        reward: rewardCash,
+        timeLeft: null,
+        isPlacementMission: true,
+        placementStep: gameState.placementBuyers.length + 1
+    };
+
+    saveGameData();
+    renderSpecialOrder();
+    showSpecialOrderNotification();
+    return true;
+}
+
 function startSpecialOrderTriggers() {
     if (specialOrderTriggerTimer) clearInterval(specialOrderTriggerTimer);
     const freq = (gameState.missionFrequency || (accountData && accountData.missionFreq) || 'standard');
-    if (freq === 'none') return; // User chose not to receive special missions
-    
+
     function rollSpecialOrder() {
         if (gameState.isPaused) return; // Skip if paused
+        // Mythic Placement always delivers its mission regardless of missionFrequency === 'none'
+        if (gameState.inPlacement) {
+            dispatchMythicPlacementMissionIfReady();
+            return;
+        }
         if (gameState.activeOrder) return; // Order is already active
         const curFreq = (gameState.missionFrequency || (accountData && accountData.missionFreq) || 'standard');
         if (curFreq === 'none') return;
         
         const chance = (curFreq === 'frequent') ? 0.75 : 0.35;
-        if (Math.random() < chance && !gameState.inPlacement && gameState.rank >= 2) {
+        if (Math.random() < chance && gameState.rank >= 2) {
             // Trigger new special order
             const randomBuyer = AI_BUYERS[Math.floor(Math.random() * AI_BUYERS.length)];
             const targetTypes = ["sedan", "suv", "hatchback", "pickup", "sports"];
@@ -2480,40 +2555,76 @@ function startSpecialOrderTriggers() {
 }
 
 function renderSpecialOrder() {
+    if (gameState.orderTimerId) {
+        clearInterval(gameState.orderTimerId);
+        gameState.orderTimerId = null;
+    }
     if (gameState.activeOrder) {
+        const isPlacement = Boolean(gameState.activeOrder.isPlacementMission || gameState.activeOrder.timeLeft === null);
         specialOrderCard.classList.remove('empty');
+        specialOrderCard.classList.toggle('placement-mission', isPlacement);
+
+        const badgeEl = specialOrderCard.querySelector('.order-alert-badge');
+        if (badgeEl) {
+            if (isPlacement) {
+                const stepNum = gameState.activeOrder.placementStep || (gameState.placementBuyers ? gameState.placementBuyers.length + 1 : 1);
+                badgeEl.innerHTML = `<i class="fa-solid fa-trophy"></i> MYTHIC PLACEMENT (${stepNum}/${CONFIG.PLACEMENT_STEPS})`;
+            } else {
+                const t = LANG[currentLang] || LANG.id;
+                badgeEl.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> ${t.special_order_badge}`;
+            }
+        }
+
         orderBuyerName.innerText = gameState.activeOrder.buyerName;
         orderRewardCash.innerText = `${formatCash(gameState.activeOrder.reward)}`;
         
         const statLabelMap = { speed: "Top Speed (km/h)", eco: "Eco-Friendly", defense: "Crash Defense", flex: "Gaya Flex" };
-        let reqText = `Rakit mobil tipe sasis dasar ${gameState.activeOrder.type.toUpperCase()}`;
+        let reqText = currentLang === 'id'
+            ? `Rakit mobil tipe sasis dasar ${gameState.activeOrder.type.toUpperCase()}`
+            : `Build a ${gameState.activeOrder.type.toUpperCase()} base chassis`;
         if (gameState.activeOrder.stat === "speed") {
-            reqText += ` dengan Top Speed minimal ${gameState.activeOrder.targetVal + 100} km/h.`;
+            reqText += currentLang === 'id'
+                ? ` dengan Top Speed minimal ${gameState.activeOrder.targetVal + 100} km/h.`
+                : ` with Top Speed at least ${gameState.activeOrder.targetVal + 100} km/h.`;
         } else {
-            reqText += ` dengan status ${statLabelMap[gameState.activeOrder.stat]} minimal ${gameState.activeOrder.targetVal}%.`;
+            reqText += currentLang === 'id'
+                ? ` dengan status ${statLabelMap[gameState.activeOrder.stat]} minimal ${gameState.activeOrder.targetVal}%.`
+                : ` with ${statLabelMap[gameState.activeOrder.stat]} at least ${gameState.activeOrder.targetVal}%.`;
         }
         
         orderRequirementText.innerText = reqText;
-        updateOrderTimerDisplay();
-        
-        // Start countdown timer
-        if (gameState.orderTimerId) clearInterval(gameState.orderTimerId);
-        gameState.orderTimerId = setInterval(() => {
-            if (gameState.isPaused) return; // Skip countdown if paused
-            
-            gameState.activeOrder.timeLeft--;
-            if (gameState.activeOrder.timeLeft <= 0) {
-                // Time's up
-                clearInterval(gameState.orderTimerId);
-                gameState.activeOrder = null;
-                specialOrderCard.classList.add('empty');
-                alert("Misi Khusus: Waktu habis! Klien membatalkan pesanan khusus mereka.");
-            } else {
-                updateOrderTimerDisplay();
-            }
-        }, 1000);
+
+        if (isPlacement) {
+            orderTimeLeft.innerText = currentLang === 'id' ? 'Tanpa Batas Waktu' : 'No Time Limit';
+        } else {
+            updateOrderTimerDisplay();
+            gameState.orderTimerId = setInterval(() => {
+                if (gameState.isPaused) return; // Skip countdown if paused
+                if (!gameState.activeOrder || gameState.activeOrder.timeLeft === null) return;
+                
+                gameState.activeOrder.timeLeft--;
+                if (gameState.activeOrder.timeLeft <= 0) {
+                    clearInterval(gameState.orderTimerId);
+                    gameState.orderTimerId = null;
+                    gameState.activeOrder = null;
+                    specialOrderCard.classList.add('empty');
+                    specialOrderCard.classList.remove('placement-mission');
+                    alert(currentLang === 'id'
+                        ? "Misi Khusus: Waktu habis! Klien membatalkan pesanan khusus mereka."
+                        : "Special Mission: Time ran out! The client cancelled their special order.");
+                } else {
+                    updateOrderTimerDisplay();
+                }
+            }, 1000);
+        }
     } else {
         specialOrderCard.classList.add('empty');
+        specialOrderCard.classList.remove('placement-mission');
+        const badgeEl = specialOrderCard.querySelector('.order-alert-badge');
+        if (badgeEl) {
+            const t = LANG[currentLang] || LANG.id;
+            badgeEl.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> ${t.special_order_badge}`;
+        }
     }
 }
 
@@ -2876,7 +2987,7 @@ function buildStudioPartCard(part, options = {}) {
     const priceDiv = document.createElement('div');
     priceDiv.className = 'part-price';
     if (ownedCount > 0) {
-        priceDiv.innerText = currentLang === 'id' ? 'Gratis • Dari Inventory' : 'Free • From Inventory';
+        priceDiv.innerText = currentLang === 'id' ? 'Gratis • Dari Gudang' : 'Free • From Warehouse';
     } else {
         priceDiv.innerText = formatCash(part.price);
     }
@@ -2911,7 +3022,7 @@ function buildStudioPartCard(part, options = {}) {
         if (ownedCount > 0) {
             const ownBadge = document.createElement('span');
             ownBadge.className = 'part-badge part-owned-badge';
-            ownBadge.innerText = currentLang === 'id' ? `Inventory: x${ownedCount}` : `Owned: x${ownedCount}`;
+            ownBadge.innerText = currentLang === 'id' ? `Gudang: x${ownedCount}` : `Warehouse: x${ownedCount}`;
             badgeRow.appendChild(ownBadge);
         }
         if (isInstalled) {
@@ -2965,8 +3076,8 @@ function renderPartsDrawer(category) {
             const emptyBox = document.createElement('div');
             emptyBox.className = 'studio-empty-inv';
             emptyBox.innerText = currentLang === 'id'
-                ? 'Inventory kosong. Saat kamu mengganti atau melepas komponen mobil, komponen lama tersimpan otomatis di sini agar bisa dipasang ulang gratis kapan saja.'
-                : 'Your inventory is empty. Whenever you swap or remove car components, old parts are safely stored here for free reuse.';
+                ? 'Gudang kosong. Saat kamu mengganti atau melepas komponen mobil, komponen lama tersimpan otomatis di sini agar bisa dipasang ulang gratis kapan saja.'
+                : 'Your warehouse is empty. Whenever you swap or remove car components, old parts are safely stored here for free reuse.';
             partsDrawer.appendChild(emptyBox);
             return;
         }
@@ -3111,7 +3222,7 @@ function startLivePartPreview(part) {
     if (nameEl) nameEl.innerText = part.name;
     if (priceEl) {
         priceEl.innerText = ownedCount > 0
-            ? (currentLang === 'id' ? `Inventory x${ownedCount} (Gratis)` : `Owned x${ownedCount} (Free)`)
+            ? (currentLang === 'id' ? `Gudang x${ownedCount} (Gratis)` : `Warehouse x${ownedCount} (Free)`)
             : formatCash(part.price);
     }
     if (deltasEl) {
@@ -3129,7 +3240,7 @@ function startLivePartPreview(part) {
     }
     if (btnConfirm) {
         if (ownedCount > 0) {
-            btnConfirm.innerHTML = `<i class="fa-solid fa-box-open"></i> ${currentLang === 'id' ? 'Pasang dari Inventory (Gratis)' : 'Install from Inventory (Free)'}`;
+            btnConfirm.innerHTML = `<i class="fa-solid fa-box-open"></i> ${currentLang === 'id' ? 'Pasang dari Gudang (Gratis)' : 'Install from Warehouse (Free)'}`;
         } else {
             btnConfirm.innerHTML = `<i class="fa-solid fa-cart-shopping"></i> ${currentLang === 'id' ? 'Beli & Pasang' : 'Buy & Install'} (${formatCash(part.price)})`;
         }
@@ -3670,7 +3781,7 @@ function triggerLaunchNegotiation() {
         maxPatience: finalPatience,
         counterCount: 0,
         persuaded: false,
-        isPlacementDeal: gameState.inPlacement,
+        isPlacementDeal: Boolean(gameState.inPlacement && isSpecial && gameState.activeOrder && gameState.activeOrder.isPlacementMission),
         isSpecialOrder: isSpecial
     };
     
@@ -3836,50 +3947,75 @@ function executeAcceptDeal() {
     }
 
     if (negoSession.isSpecialOrder) {
-        // Special order success: +1 star, cash reward is already included in bid price
-        logToTerminal(`MISI KHUSUS BERHASIL! Anda menyelesaikan pesanan klien tepat waktu!`, 'success');
-        clearInterval(gameState.orderTimerId);
+        const wasPlacementMission = Boolean(negoSession.isPlacementDeal);
+        if (gameState.orderTimerId) {
+            clearInterval(gameState.orderTimerId);
+            gameState.orderTimerId = null;
+        }
         gameState.activeOrder = null;
         specialOrderCard.classList.add('empty');
-        
-        // Add 1 star bonus
-        if (!gameState.inPlacement && gameState.rank < 6) {
-            gameState.stars = Math.min(CONFIG.MAX_STARS, gameState.stars + 1);
-            if (gameState.stars >= CONFIG.MAX_STARS) {
-                rankUp();
+        specialOrderCard.classList.remove('placement-mission');
+
+        if (wasPlacementMission) {
+            if (profit > 0) {
+                if (!Array.isArray(gameState.placementBuyers)) gameState.placementBuyers = [];
+                if (negoSession.buyer && !gameState.placementBuyers.includes(negoSession.buyer.id)) {
+                    gameState.placementBuyers.push(negoSession.buyer.id);
+                }
+                gameState.placementProgress = gameState.placementBuyers.length;
+                gameState.winStreak++;
+                gameState.loseStreak = 0;
+
+                if (gameState.placementProgress >= CONFIG.PLACEMENT_STEPS) {
+                    gameState.rank = 6;
+                    gameState.inPlacement = false;
+                    gameState.stars = CONFIG.MAX_STARS;
+                    logToTerminal(`MYTHIC PLACEMENT (${gameState.placementProgress}/${CONFIG.PLACEMENT_STEPS}) SELESAI! Rank naik menjadi MYTHIC IMMORTAL!`, 'success');
+                    alert("🏆 SELAMAT! Anda telah menyelesaikan seluruh misi khusus MYTHIC PLACEMENT (7 buyer berbeda) dan resmi mencapai Rank tertinggi: MYTHIC IMMORTAL!");
+                } else {
+                    logToTerminal(`MYTHIC PLACEMENT (${gameState.placementProgress}/${CONFIG.PLACEMENT_STEPS}): Pesanan ${negoSession.buyer.name} selesai!`, 'success');
+                    dispatchMythicPlacementMissionIfReady();
+                }
+            } else {
+                logToTerminal(`Misi MYTHIC PLACEMENT gagal karena penjualan rugi sebesar -${formatCash(Math.abs(profit))}`, 'warn');
+                applyFailurePenalty();
             }
+        } else {
+            // Regular Special order success: +1 star, cash reward is already included in bid price
+            logToTerminal(`MISI KHUSUS BERHASIL! Anda menyelesaikan pesanan klien tepat waktu!`, 'success');
+
+            if (!gameState.inPlacement && gameState.rank < 6) {
+                gameState.stars = Math.min(CONFIG.MAX_STARS, gameState.stars + 1);
+                if (gameState.stars >= CONFIG.MAX_STARS) {
+                    if (gameState.rank === CONFIG.MAX_RANK_INDEX) {
+                        enterMythicPlacementPhase();
+                    } else {
+                        rankUp();
+                    }
+                }
+            }
+
+            gameState.winStreak++;
+            gameState.loseStreak = 0;
         }
-        
-        gameState.winStreak++;
-        gameState.loseStreak = 0;
     } else {
         // Normal deal success
         if (profit > 0) {
             logToTerminal(`Transaksi sukses! Profit bersih sebesar +${formatCash(profit)}`, 'success');
             
-            // Placement mode
-            if (gameState.inPlacement) {
-                gameState.placementProgress++;
-                if (gameState.placementProgress >= CONFIG.PLACEMENT_STEPS) {
-                    // Complete Placement -> Mythic Immortal!
-                    gameState.rank = 6;
-                    gameState.inPlacement = false;
-                    gameState.stars = CONFIG.MAX_STARS;
-                    alert("🏆 SELAMAT! Anda telah menyelesaikan Tantangan Penempatan Mythic dan resmi mencapai Rank tertinggi: MYTHIC IMMORTAL!");
-                }
-            } else {
-                // Add regular star
+            if (!gameState.inPlacement) {
+                // Add regular star (during placement, progress only advances via MYTHIC PLACEMENT missions for 7 different buyers)
                 gameState.stars++;
                 if (gameState.stars >= CONFIG.MAX_STARS) {
                     if (gameState.rank === CONFIG.MAX_RANK_INDEX) {
-                        // Automotive Legend -> Placement Challenge
-                        gameState.inPlacement = true;
-                        gameState.placementProgress = 0;
-                        alert("🔥 ANDA MEMASUKI FASE MYTHIC PLACEMENT! Jual mobil kepada 7 buyer berturut-turut untuk meraih gelar MYTHIC IMMORTAL!");
+                        enterMythicPlacementPhase();
                     } else {
                         rankUp();
                     }
                 }
+            } else {
+                logToTerminal(`Info: Dalam fase MYTHIC PLACEMENT, selesaikan Misi Khusus MYTHIC PLACEMENT untuk menambah progres buyer (${gameState.placementProgress}/${CONFIG.PLACEMENT_STEPS}).`, 'sys');
+                dispatchMythicPlacementMissionIfReady();
             }
             
             gameState.winStreak++;
@@ -3901,8 +4037,7 @@ function executeAcceptDeal() {
                 logToTerminal(`WIN STREAK ${gameState.winStreak}x! Bonus +${CONFIG.STREAK_STAR_BONUS} Bintang Reputasi! 🔥`, 'success');
                 if (gameState.stars >= CONFIG.MAX_STARS) {
                     if (gameState.rank === CONFIG.MAX_RANK_INDEX) {
-                        gameState.inPlacement = true;
-                        gameState.placementProgress = 0;
+                        enterMythicPlacementPhase();
                     } else {
                         rankUp();
                     }
@@ -4071,7 +4206,12 @@ function applyFailurePenalty() {
     if (gameState.inPlacement) {
         // Break placement streak!
         gameState.placementProgress = 0;
+        gameState.placementBuyers = [];
+        if (gameState.activeOrder && gameState.activeOrder.isPlacementMission) {
+            gameState.activeOrder = null;
+        }
         logToTerminal(`Tantangan Mythic Placement terputus! Misi direset ke 0/7.`, 'error');
+        dispatchMythicPlacementMissionIfReady();
     } else {
         if (gameState.stars > 0) {
             gameState.stars--;
@@ -4085,6 +4225,7 @@ function applyFailurePenalty() {
     if (gameState.loseStreak >= 2) {
         if (gameState.inPlacement) {
             gameState.placementProgress = 0;
+            gameState.placementBuyers = [];
         } else {
             if (gameState.stars >= 2) gameState.stars -= 2;
             else {
@@ -4249,6 +4390,9 @@ function setupProfileModalListeners() {
             gameState.isPaused = !gameState.isPaused;
             updateProfileModalPauseUI();
             saveGameData();
+            if (!gameState.isPaused) {
+                dispatchMythicPlacementMissionIfReady();
+            }
         });
     }
     
@@ -4387,7 +4531,9 @@ function setupGlobalEventListeners() {
         }
         
         // Find any cheapest model of the target sasis class in catalog
-        const matchCar = CARS_CATALOG.find(c => c.baseChassis === gameState.activeOrder.type && c.variant === "Cheapest");
+        const matchCar = CARS_CATALOG.find(c => c.baseChassis === gameState.activeOrder.type && c.variant === "Cheapest")
+            || CARS_CATALOG.find(c => c.baseChassis === gameState.activeOrder.type);
+        if (!matchCar) return;
         activeSlotIndex = emptyIdx;
         selectChassisForActiveSlot(matchCar);
     });

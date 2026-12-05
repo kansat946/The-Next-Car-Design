@@ -595,6 +595,16 @@ body {
     animation: orderPulse 2.5s infinite alternate;
 }
 
+.special-order-card.placement-mission:not(.empty) {
+    border-color: #d4af37;
+    box-shadow: 0 0 20px rgba(212, 175, 55, 0.35);
+}
+
+.special-order-card.placement-mission .order-alert-badge {
+    background: linear-gradient(135deg, #ffd700 0%, #ff9100 100%);
+    color: #05070b;
+}
+
 @keyframes orderPulse {
     0% { border-color: rgba(255, 145, 0, 0.4); box-shadow: 0 0 10px rgba(255, 145, 0, 0.2); }
     100% { border-color: rgba(255, 145, 0, 1); box-shadow: 0 0 25px rgba(255, 145, 0, 0.4); }

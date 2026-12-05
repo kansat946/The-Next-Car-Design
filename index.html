@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" referrerpolicy="no-referrer">
     
     <!-- Styling -->
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=7">
     
     <!-- Three.js & OrbitControls -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -379,9 +379,9 @@
                             <i class="fa-solid fa-wand-magic-sparkles text-accent"></i>
                             <span class="tab-ai-label">AI Auto</span>
                         </button>
-                        <button class="tab-btn tab-inventory" data-tab="inventory" title="Inventory Komponen Dimiliki">
+                        <button class="tab-btn tab-inventory" data-tab="inventory" title="Gudang Komponen Dimiliki">
                             <i class="fa-solid fa-box-open"></i>
-                            <span>Inventory</span>
+                            <span>Gudang</span>
                             <span class="inv-tab-badge hidden" id="inv-tab-badge">0</span>
                         </button>
                         <button class="tab-btn active" data-tab="wheels">
@@ -541,21 +541,6 @@
                         <div class="price-label">INVESTASI DESAIN</div>
                         <div class="price-value" id="spec-price">$0</div>
                     </div>
-
-                    <!-- Installed Components Panel (visible upfront right below investment) -->
-                    <div id="transform-panel" class="transform-panel">
-                        <div class="transform-panel-header">
-                            <h4>KOMPONEN TERPASANG:</h4>
-                            <span class="installed-parts-count-badge" id="installed-parts-count-badge">0 Terpasang</span>
-                        </div>
-                        <div id="installed-parts-list" class="installed-parts-list">
-                            <!-- List item terpasang digenerate di JS -->
-                        </div>
-                        <div class="transform-controls" id="transform-controls-wrap">
-                            <button type="button" id="transform-store" class="btn btn-secondary btn-xs transform-store-btn"><i class="fa-solid fa-box-archive"></i> Simpan ke Inventory</button>
-                            <button type="button" id="transform-delete" class="btn btn-danger btn-xs transform-delete-btn"><i class="fa-solid fa-coins"></i> Jual 50%</button>
-                        </div>
-                    </div>
                     
                     <!-- Live Stats Board -->
                     <div class="stats-board">
@@ -614,6 +599,21 @@
                     <div class="review-box">
                         <h4>ANALIS DESAIN:</h4>
                         <p id="product-review">Mobil keluarga standar yang aman dan hemat bahan bakar.</p>
+                    </div>
+
+                    <!-- Installed Components Panel (at bottom of sidebar) -->
+                    <div id="transform-panel" class="transform-panel">
+                        <div class="transform-panel-header">
+                            <h4>KOMPONEN TERPASANG:</h4>
+                            <span class="installed-parts-count-badge" id="installed-parts-count-badge">0 Terpasang</span>
+                        </div>
+                        <div id="installed-parts-list" class="installed-parts-list">
+                            <!-- List item terpasang digenerate di JS -->
+                        </div>
+                        <div class="transform-controls" id="transform-controls-wrap">
+                            <button type="button" id="transform-store" class="btn btn-secondary btn-xs transform-store-btn"><i class="fa-solid fa-box-archive"></i> Simpan ke Gudang</button>
+                            <button type="button" id="transform-delete" class="btn btn-danger btn-xs transform-delete-btn"><i class="fa-solid fa-coins"></i> Jual 50%</button>
+                        </div>
                     </div>
                 </aside>
             </div>
@@ -1134,6 +1134,6 @@
     <!-- Application Logic -->
     <script src="data.js?v=4"></script>
     <script src="car_photos.js?v=2"></script>
-    <script src="app.js?v=17"></script>
+    <script src="app.js?v=18"></script>
 </body>
 </html>
