@@ -475,7 +475,40 @@ body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 16px;
+    gap: 10px;
+}
+
+.slot-empty-desc {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    max-width: 240px;
+    line-height: 1.35;
+}
+
+.slot-cta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 4px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--accent);
+    background: rgba(0, 255, 204, 0.08);
+    border: 1px solid rgba(0, 255, 204, 0.25);
+    transition: var(--transition);
+}
+
+.workspace-card.empty:hover .slot-cta-pill {
+    background: rgba(0, 255, 204, 0.18);
+    border-color: var(--accent);
+    box-shadow: 0 0 12px rgba(0, 255, 204, 0.2);
+}
+
+.workspace-card.empty:hover .slot-cta-pill .fa-arrow-right {
+    transform: translateX(3px);
 }
 
 .slot-icon {
@@ -3702,17 +3735,35 @@ button.hud-avatar {
 #avatar-affinity-fill { width: 0%; }
 
 .transform-panel {
-    margin-top: 15px;
+    margin-top: 0;
+}
+
+.transform-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.installed-parts-count-badge {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--accent);
+    background: rgba(0, 255, 204, 0.1);
+    border: 1px solid rgba(0, 255, 204, 0.3);
+    border-radius: 999px;
+    padding: 2px 8px;
 }
 
 .installed-parts-list {
-    max-height: 120px;
+    max-height: 145px;
     overflow-y: auto;
     background: rgba(0, 0, 0, 0.3);
-    border-radius: 4px;
-    padding: 5px;
-    margin-bottom: 8px;
-    font-size: 0.7rem;
+    border-radius: 6px;
+    padding: 6px;
+    margin-bottom: 4px;
+    font-size: 0.72rem;
     color: var(--text-secondary);
 }
 
@@ -3724,6 +3775,7 @@ button.hud-avatar {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
     cursor: pointer;
     border: 1px solid transparent;
 }
@@ -3731,16 +3783,24 @@ button.hud-avatar {
     border-color: var(--accent);
     background: rgba(0, 255, 204, 0.1);
 }
+.installed-part-item.is-preview {
+    border-style: dashed;
+    border-color: var(--orange);
+    background: rgba(255, 145, 0, 0.1);
+}
 .installed-part-price {
     color: var(--accent);
     font-weight: bold;
+    white-space: nowrap;
 }
 
 .transform-controls {
     display: none;
 }
 .transform-controls.visible {
-    display: block;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
 }
 
 .transform-delete-btn {
@@ -3877,6 +3937,145 @@ button.hud-avatar {
     .part-card.recommended-glow {
         animation: none;
     }
+}
+
+/* Studio Live Part Preview Bar & Inventory UI */
+.tab-btn {
+    position: relative;
+}
+
+.inv-tab-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #020408;
+    font-size: 0.62rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.part-card.previewing {
+    border-color: var(--orange);
+    background: rgba(255, 145, 0, 0.12);
+    box-shadow: 0 0 12px rgba(255, 145, 0, 0.25);
+}
+
+.part-card-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.part-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+.part-owned-badge {
+    background: rgba(0, 230, 118, 0.15);
+    border: 1px solid rgba(0, 230, 118, 0.4);
+    color: var(--green);
+}
+
+.part-installed-badge {
+    background: rgba(0, 255, 204, 0.14);
+    border: 1px solid rgba(0, 255, 204, 0.4);
+    color: var(--accent);
+}
+
+.part-sell-inv-btn {
+    margin-top: 6px;
+    width: 100%;
+}
+
+.live-part-preview-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: rgba(15, 20, 30, 0.92);
+    border: 1px solid var(--orange);
+    box-shadow: 0 0 18px rgba(255, 145, 0, 0.18);
+    border-radius: 10px;
+    padding: 10px 16px;
+}
+
+.live-preview-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+}
+
+.live-preview-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.live-preview-badge {
+    font-family: var(--font-tech);
+    font-size: 0.64rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(255, 145, 0, 0.2);
+    color: var(--orange);
+    border: 1px solid rgba(255, 145, 0, 0.45);
+}
+
+.live-preview-name {
+    font-size: 0.85rem;
+    color: var(--text-primary);
+}
+
+.live-preview-price {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--green);
+}
+
+.live-preview-deltas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+}
+
+.live-preview-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.studio-empty-inv {
+    text-align: center;
+    padding: 20px 12px;
+    color: var(--text-muted);
+    font-size: 0.76rem;
+    line-height: 1.45;
+    border: 1px dashed var(--border-color);
+    border-radius: 8px;
 }
 
 

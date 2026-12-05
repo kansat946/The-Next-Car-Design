@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" referrerpolicy="no-referrer">
     
     <!-- Styling -->
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=5">
     
     <!-- Three.js & OrbitControls -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -171,7 +171,8 @@
                             <div class="slot-content-empty">
                                 <div class="slot-icon"><i class="fa-solid fa-circle-plus"></i></div>
                                 <h4>Mulai Rancang Baru</h4>
-                                <button class="btn btn-secondary btn-sm btn-open-dealer">Buka Dealer Katalog</button>
+                                <p class="slot-empty-desc">Pilih sasis mobil dari katalog untuk mulai merancang</p>
+                                <span class="slot-cta-pill btn-open-dealer"><i class="fa-solid fa-store"></i> Buka Dealer Katalog <i class="fa-solid fa-arrow-right"></i></span>
                             </div>
                             <div class="slot-content-active hidden">
                                 <div class="slot-car-preview"></div>
@@ -191,7 +192,8 @@
                             <div class="slot-content-empty">
                                 <div class="slot-icon"><i class="fa-solid fa-circle-plus"></i></div>
                                 <h4>Mulai Rancang Baru</h4>
-                                <button class="btn btn-secondary btn-sm btn-open-dealer">Buka Dealer Katalog</button>
+                                <p class="slot-empty-desc">Pilih sasis mobil dari katalog untuk mulai merancang</p>
+                                <span class="slot-cta-pill btn-open-dealer"><i class="fa-solid fa-store"></i> Buka Dealer Katalog <i class="fa-solid fa-arrow-right"></i></span>
                             </div>
                             <div class="slot-content-active hidden">
                                 <div class="slot-car-preview"></div>
@@ -211,7 +213,8 @@
                             <div class="slot-content-empty">
                                 <div class="slot-icon"><i class="fa-solid fa-circle-plus"></i></div>
                                 <h4>Mulai Rancang Baru</h4>
-                                <button class="btn btn-secondary btn-sm btn-open-dealer">Buka Dealer Katalog</button>
+                                <p class="slot-empty-desc">Pilih sasis mobil dari katalog untuk mulai merancang</p>
+                                <span class="slot-cta-pill btn-open-dealer"><i class="fa-solid fa-store"></i> Buka Dealer Katalog <i class="fa-solid fa-arrow-right"></i></span>
                             </div>
                             <div class="slot-content-active hidden">
                                 <div class="slot-car-preview"></div>
@@ -376,6 +379,11 @@
                             <i class="fa-solid fa-wand-magic-sparkles text-accent"></i>
                             <span class="tab-ai-label">AI Auto</span>
                         </button>
+                        <button class="tab-btn tab-inventory" data-tab="inventory" title="Inventory Komponen Dimiliki">
+                            <i class="fa-solid fa-box-open"></i>
+                            <span>Inventory</span>
+                            <span class="inv-tab-badge hidden" id="inv-tab-badge">0</span>
+                        </button>
                         <button class="tab-btn active" data-tab="wheels">
                             <i class="fa-solid fa-circle-dot"></i>
                             <span>Roda</span>
@@ -457,6 +465,26 @@
                         <!-- Shadow/Reflection below the car -->
                         <div class="car-shadow"></div>
                     </div>
+
+                    <!-- Non-blocking Live Component Preview Bar -->
+                    <div class="live-part-preview-bar hidden" id="live-part-preview-bar" role="region" aria-label="Pratinjau Komponen Aktif">
+                        <div class="live-preview-info">
+                            <div class="live-preview-header">
+                                <span class="live-preview-badge" id="live-preview-badge">PREVIEW 3D</span>
+                                <strong class="live-preview-name" id="live-preview-name">Komponen</strong>
+                                <span class="live-preview-price" id="live-preview-price">Rp 0</span>
+                            </div>
+                            <div class="live-preview-deltas" id="live-preview-deltas"></div>
+                        </div>
+                        <div class="live-preview-actions">
+                            <button type="button" class="btn btn-outline btn-xs" id="btn-cancel-live-preview">
+                                <i class="fa-solid fa-xmark"></i> Batal Preview
+                            </button>
+                            <button type="button" class="btn btn-primary btn-xs btn-glow" id="btn-confirm-live-preview">
+                                <i class="fa-solid fa-cart-shopping"></i> Beli &amp; Pasang
+                            </button>
+                        </div>
+                    </div>
                     
                     <!-- Canvas Bottom Control: Color & General Settings -->
                     <div class="canvas-controls">
@@ -512,6 +540,21 @@
                     <div class="price-display-container">
                         <div class="price-label">INVESTASI DESAIN</div>
                         <div class="price-value" id="spec-price">$0</div>
+                    </div>
+
+                    <!-- Installed Components Panel (visible upfront right below investment) -->
+                    <div id="transform-panel" class="transform-panel">
+                        <div class="transform-panel-header">
+                            <h4>KOMPONEN TERPASANG:</h4>
+                            <span class="installed-parts-count-badge" id="installed-parts-count-badge">0 Terpasang</span>
+                        </div>
+                        <div id="installed-parts-list" class="installed-parts-list">
+                            <!-- List item terpasang digenerate di JS -->
+                        </div>
+                        <div class="transform-controls" id="transform-controls-wrap">
+                            <button type="button" id="transform-store" class="btn btn-secondary btn-xs transform-store-btn"><i class="fa-solid fa-box-archive"></i> Simpan ke Inventory</button>
+                            <button type="button" id="transform-delete" class="btn btn-danger btn-xs transform-delete-btn"><i class="fa-solid fa-coins"></i> Jual 50%</button>
+                        </div>
                     </div>
                     
                     <!-- Live Stats Board -->
@@ -571,17 +614,6 @@
                     <div class="review-box">
                         <h4>ANALIS DESAIN:</h4>
                         <p id="product-review">Mobil keluarga standar yang aman dan hemat bahan bakar.</p>
-                    </div>
-                    
-                    <!-- Selected Component Transform Controller -->
-                    <div id="transform-panel" class="transform-panel">
-                        <h4>KOMPONEN TERPASANG:</h4>
-                        <div id="installed-parts-list" class="installed-parts-list">
-                            <!-- List item terpasang digenerate di JS -->
-                        </div>
-                        <div class="transform-controls" id="transform-controls-wrap">
-                            <button id="transform-delete" class="btn btn-danger btn-xs transform-delete-btn"><i class="fa-solid fa-trash"></i> Jual / Hapus Komponen</button>
-                        </div>
                     </div>
                 </aside>
             </div>
@@ -1102,6 +1134,6 @@
     <!-- Application Logic -->
     <script src="data.js?v=4"></script>
     <script src="car_photos.js?v=2"></script>
-    <script src="app.js?v=15"></script>
+    <script src="app.js?v=16"></script>
 </body>
 </html>

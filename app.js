@@ -177,6 +177,7 @@ let gameState = {
     totalSales: 0,
     buyerTrust: {}, // { [buyerId]: completedDealsCount }
     onboardingDismissed: false,
+    partsInventory: {}, // { [partId]: count }
     slots: [
         { occupied: false, car: null },
         { occupied: false, car: null },
@@ -200,6 +201,7 @@ let placedParts = [];
 let selectedPartIndex = null;
 let viewInteriorActive = false;
 let partIdCounter = 0;
+let activeStudioTab = 'wheels';
 
 // Negotiation session variables
 let negoSession = {
@@ -305,6 +307,7 @@ const LANG = {
         workspace_title: 'Workspace Desain (Maksimal 3 Slot)',
         workspace_desc: 'Pilih slot untuk merancang sasis baru atau melanjutkan rancangan yang ada.',
         slot_empty_title: 'Mulai Rancang Baru',
+        slot_empty_desc: 'Pilih sasis mobil dari katalog untuk mulai merancang',
         slot_btn_dealer: 'Buka Dealer Katalog',
         slot_btn_design: 'Desain',
         slot_btn_launch: 'Luncurkan',
@@ -330,7 +333,7 @@ const LANG = {
         btn_sell_car: 'Jual Mobil',
         btn_test_drive: 'Uji Coba Mobil',
         studio_cash: 'Kas',
-        canvas_alert: 'Klik komponen untuk memilihnya. Seret untuk memindahkan. Tahan kursor / klik kanan komponen untuk info.',
+        canvas_alert: 'Klik komponen di kiri untuk preview 3D & coba warna cat sebelum membeli. Putar 3D untuk cek detail.',
         rot_horizontal: 'Horizontal',
         rot_vertical: 'Vertikal',
         rot_reset: 'Reset',
@@ -340,12 +343,13 @@ const LANG = {
         custom_grad_label: 'Gradasi Custom:',
         btn_apply_grad: 'Pakai',
         editor_actions: 'Aksi Editor:',
-        btn_clear_canvas: 'Hapus Semua Item',
-        confirm_clear: 'Apakah kamu yakin ingin menghapus semua aksesoris tambahan di slot ini?',
+        btn_clear_canvas: 'Lepas Semua ke Inventory',
+        confirm_clear: 'Lepas semua komponen terpasang dan simpan ke Inventory Anda?',
         spec_price_lbl: 'INVESTASI DESAIN',
         analyst_title: 'ANALIS DESAIN:',
         installed_parts_title: 'KOMPONEN TERPASANG:',
-        btn_del_part: 'Jual / Hapus Komponen',
+        btn_store_part: 'Simpan ke Inventory',
+        btn_del_part: 'Jual 50%',
         preview_modal_title: 'Konfirmasi Pembelian Mobil',
         preview_modal_buy: 'Beli Sasis Sekarang',
         preview_modal_cancel: 'Batal',
@@ -355,6 +359,7 @@ const LANG = {
         part_preview_modal_buy: 'Beli Komponen Sekarang',
         part_preview_price_sub: 'Harga Komponen:',
         tab_ai: 'AI Auto',
+        tab_inventory: 'Inventory',
         tab_wheels: 'Roda',
         tab_spoilers: 'Spoiler',
         tab_engines: 'Mesin',
@@ -398,6 +403,7 @@ const LANG = {
         workspace_title: 'Design Workspace (Up to 3 Slots)',
         workspace_desc: 'Select a slot to build a new chassis or continue an existing project.',
         slot_empty_title: 'Start New Project',
+        slot_empty_desc: 'Pick a car chassis from the catalog to start building',
         slot_btn_dealer: 'Open Dealer Catalog',
         slot_btn_design: 'Design',
         slot_btn_launch: 'Launch & Sell',
@@ -423,7 +429,7 @@ const LANG = {
         btn_sell_car: 'Sell Car',
         btn_test_drive: 'Test Drive',
         studio_cash: 'Cash',
-        canvas_alert: 'Click a part to select. Drag to move. Hover / right-click for component stats.',
+        canvas_alert: 'Click any part on the left to preview in 3D & test paint colors before buying. Drag to orbit.',
         rot_horizontal: 'Horizontal',
         rot_vertical: 'Vertical',
         rot_reset: 'Reset',
@@ -433,12 +439,13 @@ const LANG = {
         custom_grad_label: 'Custom Gradient:',
         btn_apply_grad: 'Apply',
         editor_actions: 'Editor Actions:',
-        btn_clear_canvas: 'Clear All Parts',
-        confirm_clear: 'Are you sure you want to remove all installed accessory parts in this slot?',
+        btn_clear_canvas: 'Move All to Inventory',
+        confirm_clear: 'Move all installed components into your Parts Inventory?',
         spec_price_lbl: 'DESIGN INVESTMENT',
         analyst_title: 'DESIGN ANALYSIS:',
         installed_parts_title: 'INSTALLED COMPONENTS:',
-        btn_del_part: 'Sell / Remove Part',
+        btn_store_part: 'Store in Inventory',
+        btn_del_part: 'Sell 50%',
         preview_modal_title: 'Confirm Car Chassis Purchase',
         preview_modal_buy: 'Buy Chassis Now',
         preview_modal_cancel: 'Cancel',
@@ -448,6 +455,7 @@ const LANG = {
         part_preview_modal_buy: 'Buy Component Now',
         part_preview_price_sub: 'Component Price:',
         tab_ai: 'AI Auto',
+        tab_inventory: 'Inventory',
         tab_wheels: 'Wheels',
         tab_spoilers: 'Spoilers',
         tab_engines: 'Engines',
@@ -550,8 +558,9 @@ function applyAllTranslations() {
         ['#btn-toggle-interior', `<i class="fa-solid fa-couch"></i> ${viewInteriorActive ? t.rot_interior_on : t.rot_interior_off}`],
         ['.custom-gradient-label', `<i class="fa-solid fa-palette"></i> ${t.custom_grad_label}`],
         ['#btn-apply-custom-grad', `<i class="fa-solid fa-wand-magic-sparkles"></i> ${t.btn_apply_grad}`],
-        ['#btn-clear-canvas', `<i class="fa-solid fa-trash-can"></i> ${t.btn_clear_canvas}`],
-        ['#transform-delete', `<i class="fa-solid fa-trash"></i> ${t.btn_del_part}`],
+        ['#btn-clear-canvas', `<i class="fa-solid fa-box-archive"></i> ${t.btn_clear_canvas}`],
+        ['#transform-store', `<i class="fa-solid fa-box-archive"></i> ${t.btn_store_part}`],
+        ['#transform-delete', `<i class="fa-solid fa-coins"></i> ${t.btn_del_part}`],
         ['#chassis-preview-title', `<i class="fa-solid fa-car-side"></i> ${t.preview_modal_title}`],
         ['#btn-cancel-chassis-preview', `<i class="fa-solid fa-xmark"></i> ${t.preview_modal_cancel}`],
         ['#part-preview-title', `<i class="fa-solid fa-puzzle-piece"></i> ${t.part_preview_modal_title}`],
@@ -568,7 +577,10 @@ function applyAllTranslations() {
 
     // Multi-element translations & placeholders
     document.querySelectorAll('.slot-content-empty h4').forEach(el => el.innerText = t.slot_empty_title);
-    document.querySelectorAll('.btn-open-dealer').forEach(el => el.innerText = t.slot_btn_dealer);
+    document.querySelectorAll('.slot-empty-desc').forEach(el => el.innerText = t.slot_empty_desc);
+    document.querySelectorAll('.btn-open-dealer').forEach(el => {
+        el.innerHTML = `<i class="fa-solid fa-store"></i> ${t.slot_btn_dealer} <i class="fa-solid fa-arrow-right"></i>`;
+    });
     document.querySelectorAll('.btn-edit-slot').forEach(el => el.innerHTML = `<i class="fa-solid fa-pen-ruler"></i> ${t.slot_btn_design}`);
     document.querySelectorAll('.btn-sell-slot').forEach(el => el.innerHTML = `<i class="fa-solid fa-rocket"></i> ${t.slot_btn_launch}`);
 
@@ -595,7 +607,7 @@ function applyAllTranslations() {
     if (controlLabels[1]) controlLabels[1].innerText = t.editor_actions;
 
     const tabMap = {
-        ai_rec: t.tab_ai, wheels: t.tab_wheels, spoilers: t.tab_spoilers,
+        ai_rec: t.tab_ai, inventory: t.tab_inventory, wheels: t.tab_wheels, spoilers: t.tab_spoilers,
         engines: t.tab_engines, exhausts: t.tab_exhausts, neon: t.tab_neon,
         suspension: t.tab_suspension, roof: t.tab_roof, front: t.tab_front,
         extras: t.tab_extras, stickers: t.tab_stickers, interior: t.tab_interior
@@ -1518,6 +1530,7 @@ function init3DStudio() {
                 const dataStr = e.dataTransfer.getData('application/json');
                 if (dataStr) {
                     const part = JSON.parse(dataStr);
+                    if (previewOriginalParts !== null) cancelLivePartPreview(true);
                     buyAndInstallPart(part);
                 }
             } catch (err) {
@@ -2103,6 +2116,16 @@ function loadGameData() {
             if (!gameState.loseStreak) gameState.loseStreak = 0;
             if (!gameState.totalSales) gameState.totalSales = 0;
             if (!gameState.buyerTrust || typeof gameState.buyerTrust !== 'object') gameState.buyerTrust = {};
+            if (!gameState.partsInventory || typeof gameState.partsInventory !== 'object' || Array.isArray(gameState.partsInventory)) {
+                gameState.partsInventory = {};
+            } else {
+                const sanitizedInv = {};
+                Object.entries(gameState.partsInventory).forEach(([pid, qty]) => {
+                    const count = Math.floor(Number(qty));
+                    if (pid && Number.isFinite(count) && count > 0) sanitizedInv[pid] = count;
+                });
+                gameState.partsInventory = sanitizedInv;
+            }
             if (gameState.onboardingDismissed === undefined) gameState.onboardingDismissed = false;
             if (gameState.inPlacement === undefined) gameState.inPlacement = false;
             if (gameState.placementProgress === undefined) gameState.placementProgress = 0;
@@ -2704,9 +2727,13 @@ function openStudioEditor(slotIdx) {
     const carModel = CARS_CATALOG.find(c => c.id === slot.car.carId);
     
     // Sync UI to active slot state
+    previewOriginalParts = null;
+    pendingPurchasePart = null;
+    const liveBar = document.getElementById('live-part-preview-bar');
+    if (liveBar) liveBar.classList.add('hidden');
     currentChassis = carModel.baseChassis;
     carColor = slot.car.color;
-    placedParts = JSON.parse(JSON.stringify(slot.car.parts)); // clone
+    placedParts = JSON.parse(JSON.stringify(slot.car.parts || [])); // clone
     selectedPartIndex = null;
     viewInteriorActive = false;
     const btnToggleInterior = document.getElementById('btn-toggle-interior');
@@ -2730,6 +2757,7 @@ function openStudioEditor(slotIdx) {
     loadChassis(currentChassis);
     applyColor(carColor);
     renderPlacedParts();
+    renderPartsDrawer(activeStudioTab || 'wheels');
     updateStats();
 }
 
@@ -2752,11 +2780,189 @@ function applyColor(color) {
     });
 }
 
+function findPartById(partId) {
+    if (!partId || typeof PARTS_LIBRARY === 'undefined') return null;
+    for (const list of Object.values(PARTS_LIBRARY)) {
+        const found = Array.isArray(list) ? list.find(p => p.id === partId) : null;
+        if (found) return found;
+    }
+    return null;
+}
+
+function getPartInventoryCount(partId) {
+    if (!gameState.partsInventory || !partId) return 0;
+    return Math.max(0, Math.floor(Number(gameState.partsInventory[partId]) || 0));
+}
+
+function updateInventoryBadge() {
+    const badge = document.getElementById('inv-tab-badge');
+    if (!badge) return;
+    const total = Object.values(gameState.partsInventory || {}).reduce((sum, n) => sum + (Math.max(0, Math.floor(Number(n) || 0))), 0);
+    badge.innerText = total;
+    badge.classList.toggle('hidden', total <= 0);
+}
+
+function addPartToInventory(partId, qty = 1) {
+    if (!partId || qty <= 0) return;
+    if (!gameState.partsInventory || typeof gameState.partsInventory !== 'object') gameState.partsInventory = {};
+    gameState.partsInventory[partId] = getPartInventoryCount(partId) + qty;
+    saveGameData();
+    updateInventoryBadge();
+}
+
+function consumePartFromInventory(partId) {
+    const cur = getPartInventoryCount(partId);
+    if (cur <= 0) return false;
+    if (cur <= 1) delete gameState.partsInventory[partId];
+    else gameState.partsInventory[partId] = cur - 1;
+    saveGameData();
+    updateInventoryBadge();
+    return true;
+}
+
+function sellInventoryPart(partId) {
+    const part = findPartById(partId);
+    if (!part || getPartInventoryCount(partId) <= 0) return;
+    const refund = Math.round(part.price * 0.5);
+    consumePartFromInventory(partId);
+    gameState.cash += refund;
+    if (studioCashVal) studioCashVal.innerText = `${formatCash(gameState.cash)}`;
+    saveGameData();
+    updateHUD();
+    renderPartsDrawer(activeStudioTab);
+}
+
+function buildStudioPartCard(part, options = {}) {
+    const { matchScore = null, isInventoryView = false } = options;
+    const ownedCount = getPartInventoryCount(part.id);
+    const isInstalled = placedParts.some(p => p.id !== 'preview-temp-part' && p.templateId === part.id);
+    const isPreviewing = pendingPurchasePart && pendingPurchasePart.id === part.id;
+    const isRec = activeAiRecommendedPartIds.has(part.id);
+
+    const card = document.createElement('div');
+    card.className = `part-card${isRec && !isInventoryView ? ' recommended-glow' : ''}${isPreviewing ? ' previewing' : ''}`;
+    card.draggable = true;
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+
+    const iconDiv = document.createElement('div');
+    iconDiv.className = 'part-icon-preview';
+    iconDiv.innerHTML = part.svg || '';
+
+    const infoDiv = document.createElement('div');
+    infoDiv.className = 'part-info';
+
+    const nameRow = document.createElement('div');
+    nameRow.className = 'part-name';
+    nameRow.innerText = part.name;
+    infoDiv.appendChild(nameRow);
+
+    const priceDiv = document.createElement('div');
+    priceDiv.className = 'part-price';
+    if (ownedCount > 0) {
+        priceDiv.innerText = currentLang === 'id' ? 'Gratis • Dari Inventory' : 'Free • From Inventory';
+    } else {
+        priceDiv.innerText = formatCash(part.price);
+    }
+    infoDiv.appendChild(priceDiv);
+
+    if (matchScore !== null) {
+        const pc = PART_PRO_CON[part.id] || { pro: 'Meningkatkan nilai', con: 'Biaya pemasangan' };
+        const badge = document.createElement('span');
+        badge.className = `advisor-match-badge advisor-match-${matchScore >= 5 ? 'high' : 'med'}`;
+        badge.innerText = matchScore >= 5 ? (currentLang === 'id' ? 'Sangat Cocok' : 'Great Fit') : (currentLang === 'id' ? 'Cocok' : 'Good Fit');
+        infoDiv.appendChild(badge);
+        const proEl = document.createElement('div');
+        proEl.className = 'part-effect';
+        proEl.style.color = 'var(--green)';
+        proEl.innerText = `✅ ${pc.pro}`;
+        const conEl = document.createElement('div');
+        conEl.className = 'part-effect';
+        conEl.style.color = 'var(--red)';
+        conEl.innerText = `⚠️ ${pc.con}`;
+        infoDiv.appendChild(proEl);
+        infoDiv.appendChild(conEl);
+    } else {
+        const effectDiv = document.createElement('div');
+        effectDiv.className = 'part-effect';
+        effectDiv.innerText = part.desc;
+        infoDiv.appendChild(effectDiv);
+    }
+
+    if (ownedCount > 0 || isInstalled) {
+        const badgeRow = document.createElement('div');
+        badgeRow.className = 'part-card-badges';
+        if (ownedCount > 0) {
+            const ownBadge = document.createElement('span');
+            ownBadge.className = 'part-badge part-owned-badge';
+            ownBadge.innerText = currentLang === 'id' ? `Inventory: x${ownedCount}` : `Owned: x${ownedCount}`;
+            badgeRow.appendChild(ownBadge);
+        }
+        if (isInstalled) {
+            const instBadge = document.createElement('span');
+            instBadge.className = 'part-badge part-installed-badge';
+            instBadge.innerText = currentLang === 'id' ? 'Terpasang' : 'Installed';
+            badgeRow.appendChild(instBadge);
+        }
+        infoDiv.appendChild(badgeRow);
+    }
+
+    if (isInventoryView && ownedCount > 0) {
+        const sellBtn = document.createElement('button');
+        sellBtn.type = 'button';
+        sellBtn.className = 'btn btn-danger btn-xs part-sell-inv-btn';
+        const halfPrice = formatCash(Math.round(part.price * 0.5));
+        sellBtn.innerText = currentLang === 'id' ? `Jual 50% (${halfPrice})` : `Sell 50% (${halfPrice})`;
+        sellBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sellInventoryPart(part.id);
+        });
+        infoDiv.appendChild(sellBtn);
+    }
+
+    card.appendChild(iconDiv);
+    card.appendChild(infoDiv);
+
+    card.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('application/json', JSON.stringify(part));
+        e.dataTransfer.effectAllowed = 'copy';
+    });
+    card.addEventListener('click', () => startLivePartPreview(part));
+    card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            startLivePartPreview(part);
+        }
+    });
+    attachPartTooltip(card, part);
+    return card;
+}
+
 function renderPartsDrawer(category) {
+    activeStudioTab = category || 'wheels';
     partsDrawer.innerHTML = '';
+    updateInventoryBadge();
+
+    if (activeStudioTab === 'inventory') {
+        const entries = Object.entries(gameState.partsInventory || {}).filter(([, qty]) => qty > 0);
+        if (entries.length === 0) {
+            const emptyBox = document.createElement('div');
+            emptyBox.className = 'studio-empty-inv';
+            emptyBox.innerText = currentLang === 'id'
+                ? 'Inventory kosong. Saat kamu mengganti atau melepas komponen mobil, komponen lama tersimpan otomatis di sini agar bisa dipasang ulang gratis kapan saja.'
+                : 'Your inventory is empty. Whenever you swap or remove car components, old parts are safely stored here for free reuse.';
+            partsDrawer.appendChild(emptyBox);
+            return;
+        }
+        entries.forEach(([partId]) => {
+            const part = findPartById(partId);
+            if (part) partsDrawer.appendChild(buildStudioPartCard(part, { isInventoryView: true }));
+        });
+        return;
+    }
 
     // Specialized AI Auto Recommendation Tab in Studio Drawer
-    if (category === 'ai_rec') {
+    if (activeStudioTab === 'ai_rec') {
         const promptWrap = document.createElement('div');
         promptWrap.className = 'studio-ai-prompt-box';
         promptWrap.innerHTML = `
@@ -2765,7 +2971,7 @@ function renderPartsDrawer(category) {
             </div>
             <textarea id="studio-ai-input" placeholder="Tulis gaya mobil... (misal: mobil balap cepat, drift JDM, mewah, offroad lumpur)"></textarea>
             <button class="btn btn-primary btn-xs btn-block" id="btn-studio-ai-run">
-                <i class="fa-solid fa-wand-magic-sparkles"></i> Cari & Drag Komponen
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Cari &amp; Preview Komponen
             </button>
         `;
         partsDrawer.appendChild(promptWrap);
@@ -2785,31 +2991,7 @@ function renderPartsDrawer(category) {
                 return;
             }
             recs.forEach(({ part, score }) => {
-                const pc = PART_PRO_CON[part.id] || { pro: 'Meningkatkan nilai', con: 'Biaya pemasangan' };
-                const card = document.createElement('div');
-                card.className = 'part-card';
-                card.draggable = true;
-                card.innerHTML = `
-                    <div class="part-icon-preview">${part.svg}</div>
-                    <div class="part-info">
-                        <div class="part-name" style="display:flex; justify-content:space-between; align-items:center;">
-                            <span>${part.name}</span>
-                            <span class="advisor-match-badge advisor-match-${score >= 5 ? 'high' : 'med'}">${score >= 5 ? 'Sangat Cocok' : 'Cocok'}</span>
-                        </div>
-                        <div class="part-price">${formatCash(part.price)}</div>
-                        <div class="part-effect" style="color: var(--green);">✅ ${pc.pro}</div>
-                        <div class="part-effect" style="color: var(--red);">⚠️ ${pc.con}</div>
-                    </div>
-                `;
-                card.addEventListener('dragstart', (e) => {
-                    e.dataTransfer.setData('application/json', JSON.stringify(part));
-                    e.dataTransfer.effectAllowed = 'copy';
-                });
-                card.addEventListener('click', () => {
-                    openPartPurchasePreview(part);
-                });
-                attachPartTooltip(card, part);
-                recsContainer.appendChild(card);
+                recsContainer.appendChild(buildStudioPartCard(part, { matchScore: score }));
             });
         }
 
@@ -2830,117 +3012,56 @@ function renderPartsDrawer(category) {
         return;
     }
 
-    const parts = PARTS_LIBRARY[category];
+    const parts = PARTS_LIBRARY[activeStudioTab];
     if (!parts) return;
-    
     parts.forEach(part => {
-        const isRec = activeAiRecommendedPartIds.has(part.id);
-        const card = document.createElement('div');
-        card.className = `part-card ${isRec ? 'recommended-glow' : ''}`;
-        card.draggable = true;
-        card.tabIndex = 0;
-        card.setAttribute('role', 'button');
-        card.innerHTML = `
-            <div class="part-icon-preview">${part.svg}</div>
-            <div class="part-info">
-                <div class="part-name">${part.name}</div>
-                <div class="part-price">${formatCash(part.price)}</div>
-                <div class="part-effect">${part.desc}</div>
-            </div>
-        `;
-        
-        // Drag and drop event
-        card.addEventListener('dragstart', (e) => {
-            e.dataTransfer.setData('application/json', JSON.stringify(part));
-            e.dataTransfer.effectAllowed = 'copy';
-        });
-
-        card.addEventListener('click', () => {
-            openPartPurchasePreview(part);
-        });
-        card.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                openPartPurchasePreview(part);
-            }
-        });
-
-        // Attach tooltip on hover/right-click
-        attachPartTooltip(card, part);
-        
-        partsDrawer.appendChild(card);
+        partsDrawer.appendChild(buildStudioPartCard(part));
     });
 }
 
 function getPartReplacePrefix(partId) {
     if (!partId) return null;
     const prefixes = [
-        'wheel-', 'suspension-', 'interior-seat-', 'interior-wheel-',
+        'wheel-', 'engine-', 'exhaust-', 'suspension-', 'interior-seat-', 'interior-wheel-',
         'interior-rollcage', 'interior-led-', 'neon-', 'roof-', 'front-', 'spoiler-'
     ];
     return prefixes.find(p => partId.startsWith(p)) || null;
 }
 
-// Fullscreen-style Part Purchase Preview Modal
+// Non-blocking Live 3D Part Preview in Studio (supports orbiting & paint swatch switching before buying)
 let pendingPurchasePart = null;
 let previewOriginalParts = null;
 
-function openPartPurchasePreview(part) {
+function formatLivePreviewDelta(label, diffVal, unit = '', isLowerBetter = false) {
+    if (!diffVal) return '';
+    const isGood = isLowerBetter ? diffVal < 0 : diffVal > 0;
+    const sign = diffVal > 0 ? `+${diffVal}` : `${diffVal}`;
+    const cls = isGood ? 'positive' : 'negative';
+    return `<span>${label} <strong class="part-stat-diff ${cls}">${sign}${unit}</strong></span>`;
+}
+
+function startLivePartPreview(part) {
     if (activeSlotIndex === null || !gameState.slots[activeSlotIndex] || !gameState.slots[activeSlotIndex].occupied) {
         buyAndInstallPart(part);
         return;
     }
 
+    if (previewOriginalParts === null) {
+        previewOriginalParts = JSON.parse(JSON.stringify(placedParts.filter(p => p.id !== 'preview-temp-part')));
+    }
+
     pendingPurchasePart = part;
-    const modal = document.getElementById('part-preview-modal');
-    if (!modal) {
-        buyAndInstallPart(part);
-        return;
-    }
-
-    // SVG icon display
-    const svgWrap = document.getElementById('part-preview-svg');
-    if (svgWrap) {
-        svgWrap.innerHTML = part.svg || '';
-    }
-
-    // Name & Desc
-    const nameEl = document.getElementById('part-preview-name');
-    if (nameEl) nameEl.innerText = part.name;
-    const descEl = document.getElementById('part-preview-desc');
-    if (descEl) descEl.innerText = part.desc;
-
-    // Prices
-    const priceEl = document.getElementById('part-preview-price');
-    if (priceEl) priceEl.innerText = formatCash(part.price);
-    const walletEl = document.getElementById('part-preview-wallet');
-    if (walletEl) walletEl.innerText = formatCash(gameState.cash);
-
-    const btnConfirm = document.getElementById('btn-confirm-buy-part');
-    if (btnConfirm) {
-        const t = LANG[currentLang] || LANG.id;
-        const buyText = t.part_preview_modal_buy || (currentLang === 'id' ? 'Beli Komponen Sekarang' : 'Buy Component Now');
-        btnConfirm.innerHTML = `<i class="fa-solid fa-cart-shopping"></i> ${buyText} (${formatCash(part.price)})`;
-    }
-
-    // Calculate baseline stats of current car without temporary preview
-    const slot = gameState.slots[activeSlotIndex];
-    const carModel = CARS_CATALOG.find(c => c.id === slot.car.carId);
+    const baselineParts = previewOriginalParts;
     const prefix = getPartReplacePrefix(part.id);
-    const replacingPart = prefix ? placedParts.find(p => p.templateId.startsWith(prefix)) : null;
+    const replacingPart = prefix ? baselineParts.find(p => p.templateId.startsWith(prefix)) : null;
 
     const netSpeed = part.effect.speed - (replacingPart ? replacingPart.effect.speed : 0);
-    const netAccel = part.effect.accel - (replacingPart ? replacingPart.effect.accel : 0);
+    const netAccel = Number((part.effect.accel - (replacingPart ? replacingPart.effect.accel : 0)).toFixed(1));
     const netEco = part.effect.eco - (replacingPart ? replacingPart.effect.eco : 0);
     const netFlex = part.effect.flex - (replacingPart ? replacingPart.effect.flex : 0);
     const netDef = part.effect.defense - (replacingPart ? replacingPart.effect.defense : 0);
 
-    // Preview on 3D Car Model without committing save
-    if (previewOriginalParts === null) {
-        previewOriginalParts = JSON.parse(JSON.stringify(placedParts));
-    }
-
-    const tempPlaced = JSON.parse(JSON.stringify(placedParts));
+    const tempPlaced = JSON.parse(JSON.stringify(baselineParts));
     if (prefix) {
         const existIdx = tempPlaced.findIndex(p => p.templateId.startsWith(prefix));
         if (existIdx !== -1) tempPlaced.splice(existIdx, 1);
@@ -2956,38 +3077,62 @@ function openPartPurchasePreview(part) {
         flipped: false
     });
 
-    const pred = computeVehicleStats(carModel, tempPlaced);
-
-    function formatDiff(diffVal, isLowerBetter = false) {
-        if (diffVal === 0) return '<span class="part-stat-diff neutral">(+0)</span>';
-        const isGood = isLowerBetter ? diffVal < 0 : diffVal > 0;
-        const sign = diffVal > 0 ? `+${diffVal}` : `${diffVal}`;
-        const cls = isGood ? 'positive' : 'negative';
-        return `<span class="part-stat-diff ${cls}">(${sign})</span>`;
-    }
-
-    const speedEl = document.getElementById('part-preview-speed');
-    if (speedEl) speedEl.innerHTML = `${pred.speed} km/h ${formatDiff(netSpeed)}`;
-    const accelEl = document.getElementById('part-preview-accel');
-    if (accelEl) accelEl.innerHTML = `${pred.accel.toFixed(1)}s ${formatDiff(Number(netAccel.toFixed(1)), true)}`;
-    const ecoEl = document.getElementById('part-preview-eco');
-    if (ecoEl) ecoEl.innerHTML = `${pred.eco}% ${formatDiff(netEco)}`;
-    const flexEl = document.getElementById('part-preview-flex');
-    if (flexEl) flexEl.innerHTML = `${pred.flex}% ${formatDiff(netFlex)}`;
-    const defEl = document.getElementById('part-preview-defense');
-    if (defEl) defEl.innerHTML = `${pred.defense}% ${formatDiff(netDef)}`;
-
     placedParts = tempPlaced;
+    selectedPartIndex = null;
     renderPlacedParts();
+    updateStats();
 
-    openAccessibleModal(modal, '#btn-confirm-buy-part', () => closePartPurchasePreview(true));
+    const bar = document.getElementById('live-part-preview-bar');
+    const nameEl = document.getElementById('live-preview-name');
+    const priceEl = document.getElementById('live-preview-price');
+    const deltasEl = document.getElementById('live-preview-deltas');
+    const badgeEl = document.getElementById('live-preview-badge');
+    const btnCancel = document.getElementById('btn-cancel-live-preview');
+    const btnConfirm = document.getElementById('btn-confirm-live-preview');
+
+    const ownedCount = getPartInventoryCount(part.id);
+    if (badgeEl) badgeEl.innerText = currentLang === 'id' ? 'PREVIEW 3D' : '3D PREVIEW';
+    if (nameEl) nameEl.innerText = part.name;
+    if (priceEl) {
+        priceEl.innerText = ownedCount > 0
+            ? (currentLang === 'id' ? `Inventory x${ownedCount} (Gratis)` : `Owned x${ownedCount} (Free)`)
+            : formatCash(part.price);
+    }
+    if (deltasEl) {
+        const chips = [
+            formatLivePreviewDelta('⚡', netSpeed, ' km/h'),
+            formatLivePreviewDelta('🏎', netAccel, 's', true),
+            formatLivePreviewDelta('🌿', netEco, '%'),
+            formatLivePreviewDelta('😎', netFlex, '%'),
+            formatLivePreviewDelta('🛡', netDef, '%')
+        ].filter(Boolean);
+        deltasEl.innerHTML = chips.length > 0 ? chips.join('') : `<span>${part.desc}</span>`;
+    }
+    if (btnCancel) {
+        btnCancel.innerHTML = `<i class="fa-solid fa-xmark"></i> ${currentLang === 'id' ? 'Batal Preview' : 'Cancel Preview'}`;
+    }
+    if (btnConfirm) {
+        if (ownedCount > 0) {
+            btnConfirm.innerHTML = `<i class="fa-solid fa-box-open"></i> ${currentLang === 'id' ? 'Pasang dari Inventory (Gratis)' : 'Install from Inventory (Free)'}`;
+        } else {
+            btnConfirm.innerHTML = `<i class="fa-solid fa-cart-shopping"></i> ${currentLang === 'id' ? 'Beli & Pasang' : 'Buy & Install'} (${formatCash(part.price)})`;
+        }
+    }
+    if (bar) bar.classList.remove('hidden');
+
+    renderPartsDrawer(activeStudioTab);
 }
 
-function closePartPurchasePreview(revertPreview = true) {
+function openPartPurchasePreview(part) {
+    startLivePartPreview(part);
+}
+
+function cancelLivePartPreview(revertPreview = true) {
+    const bar = document.getElementById('live-part-preview-bar');
+    if (bar) bar.classList.add('hidden');
     const modal = document.getElementById('part-preview-modal');
-    if (modal) closeAccessibleModal(modal);
-    
-    // Always restore original parts so preview-temp-part never leaks into placedParts
+    if (modal && !modal.classList.contains('hidden')) closeAccessibleModal(modal);
+
     if (previewOriginalParts !== null) {
         placedParts = previewOriginalParts;
         if (revertPreview) {
@@ -2997,29 +3142,41 @@ function closePartPurchasePreview(revertPreview = true) {
     }
     previewOriginalParts = null;
     pendingPurchasePart = null;
+    renderPartsDrawer(activeStudioTab);
+}
+
+function closePartPurchasePreview(revertPreview = true) {
+    cancelLivePartPreview(revertPreview);
 }
 
 function buyAndInstallPart(part) {
-    if (gameState.cash < part.price) {
-        alert(currentLang === 'id' ? "Modal kas tidak mencukupi untuk membeli komponen ini!" : "Insufficient funds to purchase this component!");
-        return false;
+    const fromInventory = getPartInventoryCount(part.id) > 0;
+    if (fromInventory) {
+        consumePartFromInventory(part.id);
+    } else {
+        if (gameState.cash < part.price) {
+            alert(currentLang === 'id' ? "Modal kas tidak mencukupi untuk membeli komponen ini!" : "Insufficient funds to purchase this component!");
+            return false;
+        }
+        gameState.cash -= part.price;
+        studioCashVal.innerText = `${formatCash(gameState.cash)}`;
+        saveGameData();
+        updateHUD();
     }
-    gameState.cash -= part.price;
-    studioCashVal.innerText = `${formatCash(gameState.cash)}`;
-    saveGameData();
-    updateHUD();
     addPartToCanvas(part);
+    renderPartsDrawer(activeStudioTab);
     return true;
 }
 
 function addPartToCanvas(partTemplate, scale = 1, rotation = 0, flipped = false) {
     const prefix = getPartReplacePrefix(partTemplate.id);
     if (prefix) {
-        const existingIndex = placedParts.findIndex(p => p.templateId.startsWith(prefix));
+        const existingIndex = placedParts.findIndex(p => p.id !== 'preview-temp-part' && p.templateId.startsWith(prefix));
         if (existingIndex !== -1) {
-            const refund = Math.round(placedParts[existingIndex].price * 0.5);
-            gameState.cash += refund;
-            studioCashVal.innerText = `${formatCash(gameState.cash)}`;
+            const oldPart = placedParts[existingIndex];
+            if (oldPart && oldPart.templateId) {
+                addPartToInventory(oldPart.templateId, 1);
+            }
             placedParts.splice(existingIndex, 1);
         }
     }
@@ -3045,12 +3202,22 @@ function renderPlacedParts() {
     // Update 3D studio model
     updateStudio3DModel();
 
+    const committedParts = placedParts.filter(p => p.id !== 'preview-temp-part');
+
+    // Update installed count badge upfront in Studio right panel
+    const countBadge = document.getElementById('installed-parts-count-badge');
+    if (countBadge) {
+        countBadge.innerText = currentLang === 'id'
+            ? `${committedParts.length} Terpasang`
+            : `${committedParts.length} Installed`;
+    }
+
     // Update studio sell button min-3-parts hint proactively
     const btnLaunchSell = document.getElementById('btn-launch-sell');
     if (btnLaunchSell) {
         const t = LANG[currentLang] || LANG.id;
-        if (placedParts.length < 3) {
-            btnLaunchSell.innerHTML = `<i class="fa-solid fa-rocket"></i> ${t.btn_sell_car} (${placedParts.length}/3)`;
+        if (committedParts.length < 3) {
+            btnLaunchSell.innerHTML = `<i class="fa-solid fa-rocket"></i> ${t.btn_sell_car} (${committedParts.length}/3)`;
             btnLaunchSell.title = t.min_parts_msg;
         } else {
             btnLaunchSell.innerHTML = `<i class="fa-solid fa-rocket"></i> ${t.btn_sell_car}`;
@@ -3066,27 +3233,32 @@ function renderPlacedParts() {
         if (placedParts.length === 0) {
             listContainer.innerHTML = `<div class="empty-parts-hint">
                 <i class="fa-solid fa-hand-pointer"></i>
-                <span>Pilih komponen dari tab di kiri untuk memasangnya ke mobil kamu!</span>
+                <span>${currentLang === 'id' ? 'Belum ada komponen terpasang. Klik part di kiri untuk preview & pasang!' : 'No parts installed yet. Click a part on the left to preview & install!'}</span>
             </div>`;
             if (controlsWrap) controlsWrap.classList.remove('visible');
         } else {
             placedParts.forEach((part, index) => {
+                const isTempPreview = part.id === 'preview-temp-part';
                 const item = document.createElement('div');
-                item.className = 'installed-part-item' + (index === selectedPartIndex ? ' selected' : '');
+                item.className = 'installed-part-item' + (index === selectedPartIndex ? ' selected' : '') + (isTempPreview ? ' is-preview' : '');
                 item.tabIndex = 0;
                 item.setAttribute('role', 'button');
 
                 const nameSpan = document.createElement('span');
-                nameSpan.innerText = part.name;
+                nameSpan.innerText = isTempPreview
+                    ? `${part.name} (${currentLang === 'id' ? 'Preview' : 'Preview'})`
+                    : part.name;
                 const priceSpan = document.createElement('span');
                 priceSpan.className = 'installed-part-price';
                 priceSpan.innerText = formatCash(part.price);
                 item.appendChild(nameSpan);
                 item.appendChild(priceSpan);
 
-                item.addEventListener('click', () => selectPart(index));
+                item.addEventListener('click', () => {
+                    if (!isTempPreview) selectPart(index);
+                });
                 item.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
+                    if (!isTempPreview && (e.key === 'Enter' || e.key === ' ')) {
                         e.preventDefault();
                         selectPart(index);
                     }
@@ -3094,8 +3266,9 @@ function renderPlacedParts() {
 
                 listContainer.appendChild(item);
             });
+            const selectedPart = selectedPartIndex !== null ? placedParts[selectedPartIndex] : null;
             if (controlsWrap) {
-                controlsWrap.classList.toggle('visible', selectedPartIndex !== null);
+                controlsWrap.classList.toggle('visible', Boolean(selectedPart && selectedPart.id !== 'preview-temp-part'));
             }
         }
     }
@@ -3107,13 +3280,18 @@ function selectPart(index) {
 }
 
 function saveActiveSlotChanges() {
+    if (activeSlotIndex === null || !gameState.slots[activeSlotIndex] || !gameState.slots[activeSlotIndex].car) return;
+    const committed = (previewOriginalParts !== null)
+        ? previewOriginalParts
+        : placedParts.filter(p => p.id !== 'preview-temp-part');
+
     let investment = 0;
-    placedParts.forEach(p => investment += p.price);
-    
+    committed.forEach(p => investment += (p.price || 0));
+
     gameState.slots[activeSlotIndex].car.color = carColor;
-    gameState.slots[activeSlotIndex].car.parts = placedParts;
+    gameState.slots[activeSlotIndex].car.parts = committed;
     gameState.slots[activeSlotIndex].car.investment = investment;
-    
+
     saveGameData();
     renderDashboardSlots();
     updateStats();
@@ -4200,6 +4378,7 @@ function setupGlobalEventListeners() {
     
     // Back to Dashboard from Studio
     document.getElementById('btn-back-to-dashboard').addEventListener('click', () => {
+        if (previewOriginalParts !== null) cancelLivePartPreview(true);
         resetCanvasRotation();
         document.getElementById('studio-screen').classList.remove('active');
         document.getElementById('dashboard-screen').classList.add('active');
@@ -4209,8 +4388,11 @@ function setupGlobalEventListeners() {
     
     // Studio Launch Sell Button
     document.getElementById('btn-launch-sell').addEventListener('click', () => {
+        if (previewOriginalParts !== null) cancelLivePartPreview(true);
         if (placedParts.length < 3) {
-            alert("Mobil belum selesai dirancang! Pasang minimal 3 komponen di Studio Desain sebelum menjual.");
+            alert(currentLang === 'id'
+                ? "Mobil belum selesai dirancang! Pasang minimal 3 komponen di Studio Desain sebelum menjual."
+                : "Car is not finished! Install at least 3 components in the Design Studio before selling.");
             return;
         }
         triggerLaunchNegotiation();
@@ -4225,7 +4407,7 @@ function setupGlobalEventListeners() {
         });
     });
     
-    // Color picking swatches in Editor
+    // Color picking swatches in Editor (works live even while previewing a part)
     colorSwatches.forEach(swatch => {
         swatch.addEventListener('click', () => {
             applyColor(swatch.dataset.color);
@@ -4233,13 +4415,22 @@ function setupGlobalEventListeners() {
         });
     });
     
-    // Clear Canvas Studio
+    // Move all installed parts to Inventory
     document.getElementById('btn-clear-canvas').addEventListener('click', () => {
-        if (confirm("Apakah kamu yakin ingin menghapus semua aksesoris tambahan di slot ini?")) {
+        if (previewOriginalParts !== null) cancelLivePartPreview(true);
+        if (placedParts.length === 0) return;
+        const t = LANG[currentLang] || LANG.id;
+        if (confirm(t.confirm_clear)) {
+            placedParts.forEach(p => {
+                if (p && p.id !== 'preview-temp-part' && p.templateId) {
+                    addPartToInventory(p.templateId, 1);
+                }
+            });
             placedParts = [];
             selectPart(null);
             renderPlacedParts();
             saveActiveSlotChanges();
+            renderPartsDrawer(activeStudioTab);
         }
     });
     
@@ -4296,20 +4487,41 @@ function setupGlobalEventListeners() {
         });
     }
     
+    const btnStore = document.getElementById('transform-store');
+    if (btnStore) {
+        btnStore.addEventListener('click', () => {
+            if (selectedPartIndex !== null && placedParts[selectedPartIndex]) {
+                const part = placedParts[selectedPartIndex];
+                if (part.id === 'preview-temp-part') return;
+                if (part.templateId) addPartToInventory(part.templateId, 1);
+                placedParts.splice(selectedPartIndex, 1);
+                selectPart(null);
+                renderPlacedParts();
+                saveActiveSlotChanges();
+                renderPartsDrawer(activeStudioTab);
+            }
+        });
+    }
+
     const btnDelete = document.getElementById('transform-delete');
     if (btnDelete) {
         btnDelete.addEventListener('click', () => {
-            if (selectedPartIndex !== null) {
-                const refund = Math.round(placedParts[selectedPartIndex].price * 0.5);
+            if (selectedPartIndex !== null && placedParts[selectedPartIndex]) {
+                const part = placedParts[selectedPartIndex];
+                if (part.id === 'preview-temp-part') return;
+                const refund = Math.round(part.price * 0.5);
                 gameState.cash += refund;
                 studioCashVal.innerText = `${formatCash(gameState.cash)}`;
-                alert(`Komponen dihapus! Anda mendapatkan pengembalian kas 50% sebesar ${formatCash(refund)}.`);
-                
+                alert(currentLang === 'id'
+                    ? `Komponen dijual! Anda mendapatkan pengembalian kas 50% sebesar ${formatCash(refund)}.`
+                    : `Component sold! You received a 50% cash refund of ${formatCash(refund)}.`);
+
                 placedParts.splice(selectedPartIndex, 1);
                 selectPart(null);
                 renderPlacedParts();
                 saveActiveSlotChanges();
                 updateHUD();
+                renderPartsDrawer(activeStudioTab);
             }
         });
     }
@@ -4500,22 +4712,42 @@ function setupGlobalEventListeners() {
         });
     }
 
-    // Part Purchase Preview Modal Listeners
+    // Live Non-blocking Part Preview Bar & fallback modal listeners
+    const btnCancelLivePreview = document.getElementById('btn-cancel-live-preview');
+    if (btnCancelLivePreview) {
+        btnCancelLivePreview.addEventListener('click', () => cancelLivePartPreview(true));
+    }
+    const btnConfirmLivePreview = document.getElementById('btn-confirm-live-preview');
+    if (btnConfirmLivePreview) {
+        btnConfirmLivePreview.addEventListener('click', () => {
+            if (!pendingPurchasePart) return;
+            const partToBuy = pendingPurchasePart;
+            const fromInventory = getPartInventoryCount(partToBuy.id) > 0;
+            if (!fromInventory && gameState.cash < partToBuy.price) {
+                alert(currentLang === 'id' ? "Modal kas tidak mencukupi untuk membeli komponen ini!" : "Insufficient funds to purchase this component!");
+                return;
+            }
+            cancelLivePartPreview(true);
+            buyAndInstallPart(partToBuy);
+        });
+    }
+
     const btnClosePartPreview = document.getElementById('btn-close-part-preview');
     if (btnClosePartPreview) {
-        btnClosePartPreview.addEventListener('click', () => closePartPurchasePreview(true));
+        btnClosePartPreview.addEventListener('click', () => cancelLivePartPreview(true));
     }
     const btnCancelPartPreview = document.getElementById('btn-cancel-part-preview');
     if (btnCancelPartPreview) {
-        btnCancelPartPreview.addEventListener('click', () => closePartPurchasePreview(true));
+        btnCancelPartPreview.addEventListener('click', () => cancelLivePartPreview(true));
     }
     const btnConfirmBuyPart = document.getElementById('btn-confirm-buy-part');
     if (btnConfirmBuyPart) {
         btnConfirmBuyPart.addEventListener('click', () => {
             if (pendingPurchasePart) {
                 const partToBuy = pendingPurchasePart;
-                const canAfford = gameState.cash >= partToBuy.price;
-                closePartPurchasePreview(!canAfford);
+                const fromInventory = getPartInventoryCount(partToBuy.id) > 0;
+                const canAfford = fromInventory || gameState.cash >= partToBuy.price;
+                cancelLivePartPreview(!canAfford);
                 buyAndInstallPart(partToBuy);
             }
         });
@@ -6041,6 +6273,7 @@ function setupTestDriveEventListeners() {
     const btnTestDrive = document.getElementById('btn-studio-test-drive');
     if (btnTestDrive) {
         btnTestDrive.addEventListener('click', () => {
+            if (previewOriginalParts !== null) cancelLivePartPreview(true);
             if (placedParts.length < 1) {
                 alert(currentLang === 'id' ? 'Pasang komponen terlebih dahulu di studio sebelum uji coba!' : 'Please install car parts before testing!');
                 return;
