@@ -2978,7 +2978,6 @@ function openPartPurchasePreview(part) {
     if (defEl) defEl.innerHTML = `${pred.defense}% ${formatDiff(netDef)}`;
 
     placedParts = tempPlaced;
-    updateStudio3DModel();
     renderPlacedParts();
 
     openAccessibleModal(modal, '#btn-confirm-buy-part', () => closePartPurchasePreview(true));
@@ -2988,11 +2987,13 @@ function closePartPurchasePreview(revertPreview = true) {
     const modal = document.getElementById('part-preview-modal');
     if (modal) closeAccessibleModal(modal);
     
-    if (revertPreview && previewOriginalParts !== null) {
+    // Always restore original parts so preview-temp-part never leaks into placedParts
+    if (previewOriginalParts !== null) {
         placedParts = previewOriginalParts;
-        updateStudio3DModel();
-        renderPlacedParts();
-        updateStats();
+        if (revertPreview) {
+            renderPlacedParts();
+            updateStats();
+        }
     }
     previewOriginalParts = null;
     pendingPurchasePart = null;
@@ -3000,14 +3001,15 @@ function closePartPurchasePreview(revertPreview = true) {
 
 function buyAndInstallPart(part) {
     if (gameState.cash < part.price) {
-        alert("Modal kas tidak mencukupi untuk membeli komponen ini!");
-        return;
+        alert(currentLang === 'id' ? "Modal kas tidak mencukupi untuk membeli komponen ini!" : "Insufficient funds to purchase this component!");
+        return false;
     }
     gameState.cash -= part.price;
     studioCashVal.innerText = `${formatCash(gameState.cash)}`;
     saveGameData();
     updateHUD();
     addPartToCanvas(part);
+    return true;
 }
 
 function addPartToCanvas(partTemplate, scale = 1, rotation = 0, flipped = false) {
@@ -4512,7 +4514,8 @@ function setupGlobalEventListeners() {
         btnConfirmBuyPart.addEventListener('click', () => {
             if (pendingPurchasePart) {
                 const partToBuy = pendingPurchasePart;
-                closePartPurchasePreview(false); // don't revert preview, we are buying it
+                const canAfford = gameState.cash >= partToBuy.price;
+                closePartPurchasePreview(!canAfford);
                 buyAndInstallPart(partToBuy);
             }
         });
